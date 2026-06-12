@@ -15,6 +15,7 @@ export {
   AguiRunError,
   createAguiAgent,
   type RunResult,
+  type ToolHandler,
 } from './agent'
 export {
   type AguiEvent,
@@ -23,5 +24,8 @@ export {
   type DispatcherOptions,
   type ToolResultMessage,
 } from './events'
+export { type RenderAndWaitOptions, RunCancelledError, renderAndWait } from './hitl'
 export { type HttpSourceConfig, httpSource, parseSse, type RunSource } from './http'
+export { createReadables, type Readables } from './readables'
 export { componentSpecUnion, renderTools } from './schema'
+export { createStateStore, type StateStore } from './state'
