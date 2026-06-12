@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import pkg from '../package.json'
 import type { ComponentKind, ComponentSpec, Renderer } from './index'
 import { builtins, hasKind, listKinds, register, unregister, VERSION } from './index'
 
 describe('stream-ui', () => {
-  it('exports a version', () => {
-    expect(VERSION).toBe('0.7.0')
+  it('exports the package.json version', () => {
+    expect(VERSION).toBe(pkg.version)
   })
 
   it('exports the ComponentSpec discriminated union covering all kinds', () => {
