@@ -1,0 +1,264 @@
+// Mock AG-UI agent for the playground. Keyword-routed, dependency-free,
+// speaks valid AG-UI events (validated against @ag-ui/core in tests) so the
+// adapter can be exercised end-to-end without an LLM or an API key.
+//
+// Flows it demonstrates:
+//   "form …"          → generative UI (render_ui tool call, streamed args)
+//   "delete …"        → human-in-the-loop confirm (client's confirm_action tool)
+//   "interrupt …"     → same, but via a first-class interrupt + resume
+//   "counter / state" → shared state (STATE_SNAPSHOT + state round-trip)
+//   "time …"          → frontend tool call (client's get_local_time tool)
+//   anything else     → streamed text reply
+
+export type MockEvent = { type: string; [key: string]: unknown }
+
+type MockToolCall = { id: string; function: { name: string; arguments: string } }
+type MockMessage = {
+  id: string
+  role: string
+  content?: unknown
+  toolCallId?: string
+  toolCalls?: MockToolCall[]
+}
+type MockInput = {
+  threadId: string
+  runId: string
+  state?: unknown
+  messages?: MockMessage[]
+  tools?: Array<{ name: string }>
+  resume?: Array<{ interruptId: string; status: string; payload?: unknown }>
+}
+
+export function sseEncodeEvent(event: MockEvent): string {
+  return `data: ${JSON.stringify(event)}\n\n`
+}
+
+let counter = 0
+const nextId = (prefix: string) => `${prefix}-${++counter}-${Date.now().toString(36)}`
+
+function toolNameFor(messages: MockMessage[], toolCallId: string): string | null {
+  for (const message of messages) {
+    for (const toolCall of message.toolCalls ?? []) {
+      if (toolCall.id === toolCallId) return toolCall.function.name
+    }
+  }
+  return null
+}
+
+function lastUserText(messages: MockMessage[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]
+    if (message.role === 'user' && typeof message.content === 'string') return message.content
+  }
+  return ''
+}
+
+// ─── event builders ──────────────────────────────────────────────────────
+
+type Send = (event: MockEvent) => void | Promise<void>
+
+async function streamText(send: Send, sleep: () => Promise<void>, text: string): Promise<void> {
+  const messageId = nextId('msg')
+  await send({ type: 'TEXT_MESSAGE_START', messageId, role: 'assistant' })
+  for (const word of text.split(/(?<= )/)) {
+    await sleep()
+    await send({ type: 'TEXT_MESSAGE_CONTENT', messageId, delta: word })
+  }
+  await send({ type: 'TEXT_MESSAGE_END', messageId })
+}
+
+async function streamToolCall(
+  send: Send,
+  sleep: () => Promise<void>,
+  name: string,
+  args: unknown,
+): Promise<string> {
+  const toolCallId = nextId('tool')
+  await send({ type: 'TOOL_CALL_START', toolCallId, toolCallName: name })
+  const json = JSON.stringify(args)
+  // Stream args in slices so progressive clients have something to chew on.
+  for (let i = 0; i < json.length; i += 40) {
+    await sleep()
+    await send({ type: 'TOOL_CALL_ARGS', toolCallId, delta: json.slice(i, i + 40) })
+  }
+  await send({ type: 'TOOL_CALL_END', toolCallId })
+  return toolCallId
+}
+
+const renderUi = (send: Send, sleep: () => Promise<void>, spec: unknown) =>
+  streamToolCall(send, sleep, 'render_ui', { spec })
+
+// ─── specs ───────────────────────────────────────────────────────────────
+
+const signupFormSpec = {
+  kind: 'stack',
+  children: [
+    { kind: 'heading', level: 3, content: 'Create your account' },
+    {
+      kind: 'form',
+      submitLabel: 'Sign up',
+      fields: [
+        {
+          name: 'name',
+          label: 'Full name',
+          type: 'text',
+          validation: { required: true },
+        },
+        { name: 'email', label: 'Email', type: 'email', format: 'email' },
+        { name: 'phone', label: 'Phone', type: 'tel', format: 'phone' },
+      ],
+    },
+  ],
+}
+
+const counterSpec = (count: number) => ({
+  kind: 'card',
+  title: 'Shared counter',
+  body: 'This value lives in AG-UI shared state — both sides can change it.',
+  children: [
+    {
+      kind: 'row',
+      align: 'center',
+      children: [
+        { kind: 'button', label: '−', action: 'decrement' },
+        { kind: 'badge', content: String(count), variant: 'default' },
+        { kind: 'button', label: '+', action: 'increment', variant: 'primary' },
+      ],
+    },
+  ],
+})
+
+// ─── the agent ───────────────────────────────────────────────────────────
+
+export async function runMockAgent(input: MockInput, send: Send, delayMs = 30): Promise<void> {
+  const sleep = () =>
+    delayMs > 0 ? new Promise<void>((resolve) => setTimeout(resolve, delayMs)) : Promise.resolve()
+  const messages = input.messages ?? []
+  const state = (input.state ?? {}) as { count?: number }
+
+  await send({ type: 'RUN_STARTED', threadId: input.threadId, runId: input.runId })
+
+  let interruptToolCallId: string | null = null
+  const last = messages[messages.length - 1]
+  const resume = input.resume ?? []
+
+  if (resume.length > 0) {
+    // A previously-interrupted run is being resumed with the user's answer.
+    const approved = resume.every(
+      (entry) =>
+        entry.status === 'resolved' &&
+        (entry.payload as { action?: string } | undefined)?.action !== 'cancel',
+    )
+    await streamText(send, sleep, approved ? 'Resuming — confirmed.' : 'Okay, leaving it alone.')
+    await renderUi(send, sleep, {
+      kind: 'alert',
+      variant: approved ? 'success' : 'warning',
+      content: approved
+        ? 'Interrupt resolved: action completed.'
+        : 'Interrupt resolved: cancelled.',
+    })
+  } else if (last?.role === 'tool' && last.toolCallId) {
+    const toolName = toolNameFor(messages, last.toolCallId)
+    const content = typeof last.content === 'string' ? last.content : ''
+    if (toolName === 'confirm_action') {
+      let action = ''
+      try {
+        action = (JSON.parse(content) as { action?: string }).action ?? ''
+      } catch {
+        // fall through to cancelled
+      }
+      const approved = action === 'confirm'
+      await renderUi(send, sleep, {
+        kind: 'alert',
+        variant: approved ? 'success' : 'warning',
+        content: approved ? 'Confirmed — 3 reports deleted.' : 'Cancelled — nothing was touched.',
+      })
+    } else if (toolName === 'get_local_time') {
+      await streamText(send, sleep, 'Fresh from your browser:')
+      await renderUi(send, sleep, {
+        kind: 'card',
+        title: 'Your local time',
+        body: content,
+      })
+    } else {
+      // Render-tool acks ({ok:true}) and anything else: continue the
+      // conversation from the last user prompt instead.
+      await routeKeywords(send, sleep, lastUserText(messages), state, input)
+    }
+  } else {
+    interruptToolCallId = await routeKeywords(send, sleep, lastUserText(messages), state, input)
+  }
+
+  if (interruptToolCallId) {
+    const interruptId = nextId('int')
+    await send({
+      type: 'RUN_FINISHED',
+      threadId: input.threadId,
+      runId: input.runId,
+      outcome: {
+        type: 'interrupt',
+        interrupts: [{ id: interruptId, reason: 'tool-approval', toolCallId: interruptToolCallId }],
+      },
+    })
+    return
+  }
+  await send({ type: 'RUN_FINISHED', threadId: input.threadId, runId: input.runId })
+}
+
+/** Returns a toolCallId when the run should end in a first-class interrupt. */
+async function routeKeywords(
+  send: Send,
+  sleep: () => Promise<void>,
+  text: string,
+  state: { count?: number },
+  input: MockInput,
+): Promise<string | null> {
+  const prompt = text.toLowerCase()
+
+  if (prompt.includes('form') || prompt.includes('signup')) {
+    await streamText(send, sleep, 'Here is a signup form with live validation:')
+    await renderUi(send, sleep, signupFormSpec)
+    return null
+  }
+
+  if (prompt.includes('delete') || prompt.includes('confirm')) {
+    const wantsInterrupt = prompt.includes('interrupt')
+    await streamText(send, sleep, 'That is destructive — I need your confirmation first.')
+    const toolCallId = await streamToolCall(send, sleep, 'confirm_action', {
+      question: 'Delete 3 reports permanently?',
+    })
+    return wantsInterrupt ? toolCallId : null
+  }
+
+  if (prompt.includes('counter') || prompt.includes('state')) {
+    const count = state.count ?? 0
+    await send({ type: 'STATE_SNAPSHOT', snapshot: { count } })
+    await streamText(send, sleep, 'Here is the shared counter — try the buttons:')
+    await renderUi(send, sleep, counterSpec(count))
+    return null
+  }
+
+  if (prompt.includes('time') || prompt.includes('clock')) {
+    const hasTool = (input.tools ?? []).some((tool) => tool.name === 'get_local_time')
+    if (hasTool) {
+      await streamText(send, sleep, 'Let me check your clock…')
+      await streamToolCall(send, sleep, 'get_local_time', {})
+    } else {
+      await streamText(send, sleep, 'No get_local_time tool was offered on this run.')
+    }
+    return null
+  }
+
+  await streamText(
+    send,
+    sleep,
+    `You said: "${text}". Try "build a signup form", "delete my reports", ` +
+      '"interrupt delete my reports", "show the counter", or "what time is it?".',
+  )
+  await renderUi(send, sleep, {
+    kind: 'card',
+    title: 'Mock AG-UI agent',
+    body: 'Keyword-routed demo agent speaking the AG-UI protocol over SSE.',
+  })
+  return null
+}

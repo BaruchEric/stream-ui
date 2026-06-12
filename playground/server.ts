@@ -19,6 +19,7 @@ import {
   runAgent,
   sseEncode,
 } from '../api/agent-core'
+import { runMockAgent, sseEncodeEvent } from '../api/agui-core'
 import { DEFAULT_MODEL } from '../api/model'
 
 function loadEnvFile(file: string): void {
@@ -82,6 +83,34 @@ async function handleAgent(req: Request): Promise<Response> {
   })
 }
 
+// AG-UI endpoint: the mock keyword-routed agent speaking AG-UI events over
+// SSE. No API key needed — drives the /agui.html demo via the adapter.
+async function handleAguiRun(req: Request): Promise<Response> {
+  let input: Parameters<typeof runMockAgent>[0]
+  try {
+    input = await req.json()
+  } catch {
+    return new Response('Invalid JSON', { status: 400 })
+  }
+  const stream = new ReadableStream({
+    async start(controller) {
+      const encoder = new TextEncoder()
+      await runMockAgent(input, (event) => {
+        controller.enqueue(encoder.encode(sseEncodeEvent(event)))
+      })
+      controller.close()
+    },
+  })
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    },
+  })
+}
+
 const server = Bun.serve({
   port: PORT,
   async fetch(req) {
@@ -97,6 +126,9 @@ const server = Bun.serve({
     }
     if (req.method === 'POST' && url.pathname === '/api/agent') {
       return handleAgent(req)
+    }
+    if (req.method === 'POST' && url.pathname === '/agui/run') {
+      return handleAguiRun(req)
     }
     if (req.method === 'GET' && url.pathname === '/api/health') {
       return Response.json({

@@ -8,5 +8,6 @@
     "api/agent.ts": {
       "includeFiles": "DESIGN.md"
     }
-  }
+  },
+  "rewrites": [{ "source": "/agui/run", "destination": "/api/agui" }]
 }

@@ -113,9 +113,10 @@ render({ kind: 'kanban-card', title: 'Ship it', status: 'doing' }, stage)
 console.log(listKinds())  // ['alert', 'badge', 'button', ..., 'kanban-card']
 ```
 
-- `register(kind, renderer)` — add a renderer for a custom kind (or override a built-in)
+- `register(kind, renderer, schema?)` — add a renderer for a custom kind (or override a built-in); the optional plain-JSON-Schema makes the kind self-describing for agent tool schemas
 - `unregister(kind)` — remove a kind
 - `getRenderer(kind)` — look up a renderer
+- `getSchema(kind)` — look up a kind's JSON Schema (all built-ins ship one)
 - `hasKind(kind)` — check if registered
 - `listKinds()` — array of all registered kinds (sorted)
 
@@ -140,6 +141,52 @@ The framework is intentionally **agent-agnostic**:
 
 The agent is the *primary* consumer, but never the *only* one.
 
+## AG-UI integration
+
+[`@baruch-eric/stream-ui-agui`](./packages/agui) connects stream-ui to the [AG-UI protocol](https://docs.ag-ui.com), so any AG-UI-compatible agent backend (LangGraph, Pydantic AI, Mastra, CrewAI, custom servers, …) can drive the renderer with zero custom frontend-protocol code:
+
+```
+                 AG-UI events (SSE)
+┌────────────┐   RUN_* · TEXT_MESSAGE_*    ┌─────────────────┐  spec   ┌──────────┐   ┌─────┐
+│ any AG-UI  │ ──TOOL_CALL_* · STATE_*───▶ │ stream-ui-agui  │ ──────▶ │ registry │ ─▶│ DOM │
+│   agent    │                             │     adapter     │         └──────────┘   └─────┘
+└────────────┘ ◀──── RunAgentInput ─────── └─────────────────┘ ◀─ ActionEvent { action, payload }
+          (messages · tools · context · state · resume)
+```
+
+```bash
+bun add @baruch-eric/stream-ui-agui
+```
+
+```ts
+import { createAguiAgent } from '@baruch-eric/stream-ui-agui'
+
+const agent = createAguiAgent({
+  url: 'http://localhost:8000/agent', // any AG-UI HTTP/SSE endpoint
+  container: document.getElementById('ui')!,
+})
+await agent.sendMessage('Build me a signup form')
+```
+
+The agent composes UI through `render_ui` / `append_ui` tool calls whose schema is **derived from the kind registry** — `register('gauge', renderer, gaugeSchema)` instantly widens what the agent may draw. Four headless primitives complete the loop:
+
+```ts
+// Context readables — live app state, snapshotted into every run
+agent.addReadable('cart', () => cart, 'Current shopping cart')
+
+// Frontend tools — run in the browser, result returns to the agent
+agent.registerTool('get_local_time', schema, () => new Date().toLocaleTimeString())
+
+// Human-in-the-loop — render UI, pause the run until the user decides
+agent.registerHitlTool('confirm_order', schema, (args) => confirmCardSpec(args))
+
+// Shared state — STATE_SNAPSHOT / STATE_DELTA in, local edits ride back out
+agent.state.subscribe((state) => sidebar.update(state))
+agent.state.set({ ...agent.state.get(), theme: 'dark' })
+```
+
+`renderAndWait(spec, container)` is also exported standalone: render an interactive spec, get a `Promise<ActionEvent>` back. Transport is pluggable — pass any `(input) => AsyncIterable<event>` as `source` instead of `url`. Design notes: [docs/agui-integration-design.md](./docs/agui-integration-design.md).
+
 ## Playground
 
 ```bash
@@ -155,6 +202,10 @@ Opens a 3-pane demo at http://localhost:5173:
 - **UI** — the components the agent renders
 
 Try: `palette` (renders one of every kind), `make a button`, `alert error`, `show a table`, `add a checkbox`.
+
+### AG-UI demo
+
+With the playground server running (`bun run playground:full`, no API key needed for this part), open http://localhost:5173/agui.html — a mock keyword-routed agent speaking real AG-UI events over SSE drives the adapter end-to-end. Try `build a signup form` (generative UI), `delete my reports` (human-in-the-loop confirm), `interrupt delete my reports` (first-class interrupt + resume), `show the counter` (shared state), `what time is it?` (frontend tool).
 
 ### Real LLM mode
 

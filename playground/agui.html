@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>stream-ui × AG-UI demo</title>
+    <link rel="stylesheet" href="./style.css" />
+    <style>
+      .agui-grid {
+        display: grid;
+        grid-template-columns: minmax(280px, 1fr) 2fr;
+        gap: 1rem;
+        padding: 1rem;
+        height: calc(100vh - 80px);
+        box-sizing: border-box;
+      }
+      .agui-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        min-height: 0;
+      }
+      .agui-stage {
+        border: 1px solid #e2e2e2;
+        border-radius: 0.5rem;
+        padding: 1rem;
+        overflow: auto;
+      }
+      .agui-meta {
+        font-size: 0.8rem;
+        color: #666;
+      }
+      .agui-thinking {
+        font-style: italic;
+        color: #888;
+        min-height: 1.2em;
+        font-size: 0.85rem;
+      }
+      .agui-state {
+        background: #f6f6f6;
+        border-radius: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 0.8rem;
+        white-space: pre;
+        overflow: auto;
+        max-height: 10rem;
+      }
+      .agui-suggestions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
+      .agui-suggestions button {
+        font-size: 0.8rem;
+        padding: 0.25rem 0.6rem;
+        border-radius: 999px;
+        border: 1px solid #ccc;
+        background: #fff;
+        cursor: pointer;
+      }
+      .agui-status {
+        font-size: 0.8rem;
+        color: #2e8f48;
+      }
+      .agui-status[data-error='true'] {
+        color: #c43d3d;
+      }
+      @media (max-width: 760px) {
+        .agui-grid {
+          grid-template-columns: 1fr;
+          height: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-main">
+        <h1>stream-ui × AG-UI</h1>
+        <p>
+          An <a href="https://docs.ag-ui.com">AG-UI</a> agent driving the stream-ui renderer
+          through <code>@baruch-eric/stream-ui-agui</code>. <a href="./index.html">← LLM playground</a>
+        </p>
+      </div>
+    </header>
+
+    <div class="agui-grid">
+      <section class="agui-panel">
+        <form id="agui-form" class="chat-input">
+          <input
+            id="agui-input"
+            type="text"
+            placeholder="Ask the AG-UI agent…"
+            autocomplete="off"
+            autofocus
+          />
+          <button type="submit">Send</button>
+        </form>
+        <div class="agui-suggestions" id="agui-suggestions"></div>
+        <div class="agui-thinking" id="agui-thinking" aria-live="polite"></div>
+        <div class="agui-status" id="agui-status" aria-live="polite"></div>
+        <div>
+          <h2>Shared state</h2>
+          <div class="agui-state" id="agui-state">{}</div>
+        </div>
+        <p class="agui-meta">
+          Flows: generative UI ("build a signup form"), human-in-the-loop ("delete my reports",
+          "interrupt delete my reports"), shared state ("show the counter"), frontend tools
+          ("what time is it?").
+        </p>
+      </section>
+
+      <section class="agui-panel">
+        <h2>UI</h2>
+        <div class="agui-stage scroll" id="agui-stage"></div>
+      </section>
+    </div>
+
+    <script type="module" src="./agui.ts"></script>
+  </body>
+</html>
