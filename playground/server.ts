@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import {
   type AgentEvent,
+  applyGatewayKeyAlias,
   hasAnyApiKey,
   parseAgentBody,
   runAgent,
@@ -48,6 +49,10 @@ function loadParentEnvFiles(): void {
 }
 
 loadParentEnvFiles()
+// agent-core's module-load aliasing ran before the .env files above existed
+// in process.env — re-apply so VERCEL_AI_GATEWAY_API_KEY from a parent .env
+// actually reaches the AI SDK gateway provider.
+applyGatewayKeyAlias()
 
 const PORT = Number(process.env.PLAYGROUND_SERVER_PORT ?? 3030)
 const MODEL = process.env.AI_MODEL ?? DEFAULT_MODEL

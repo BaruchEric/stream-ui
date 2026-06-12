@@ -813,6 +813,11 @@ const keywordRoutes: Route[] = [
 ]
 
 // ─── real LLM client (talks to playground/server.ts via SSE) ────────────
+
+// Distinguishes a server-reported agent error from a malformed SSE payload —
+// the former must propagate (fallback to mock), the latter is warn-and-skip.
+class AgentStreamFailure extends Error {}
+
 async function* realAgent(msgs: PlaygroundMessage[]): AsyncGenerator<AgentStreamEvent> {
   let response: Response
   try {
@@ -865,12 +870,14 @@ async function* realAgent(msgs: PlaygroundMessage[]): AsyncGenerator<AgentStream
         } else if (event.type === 'append' && event.spec) {
           yield { type: 'append', spec: event.spec }
         } else if (event.type === 'error') {
-          throw new Error(event.error ?? 'agent error')
+          // AgentStreamFailure (not a parse problem) must escape this catch so
+          // runAgent can surface it / fall back to the mock agent.
+          throw new AgentStreamFailure(event.error ?? 'agent error')
         } else if (event.type === 'done') {
           return
         }
       } catch (err) {
-        if (err instanceof Error && err.message.startsWith('agent error')) throw err
+        if (err instanceof AgentStreamFailure) throw err
         console.warn('[playground] bad SSE payload:', payload, err)
       }
     }

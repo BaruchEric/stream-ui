@@ -6,10 +6,15 @@ import { z } from 'zod'
 import { BUILTIN_KINDS } from '../src/types'
 
 // Vercel AI SDK's gateway provider reads AI_GATEWAY_API_KEY; accept the longer
-// VERCEL_AI_GATEWAY_API_KEY as an alias. Run once at module load.
-if (!process.env.AI_GATEWAY_API_KEY && process.env.VERCEL_AI_GATEWAY_API_KEY) {
-  process.env.AI_GATEWAY_API_KEY = process.env.VERCEL_AI_GATEWAY_API_KEY
+// VERCEL_AI_GATEWAY_API_KEY as an alias. Runs at module load, but callers that
+// load .env files after import (playground server) must call it again — module
+// evaluation happens before their env loading.
+export function applyGatewayKeyAlias(env: Record<string, string | undefined> = process.env): void {
+  if (!env.AI_GATEWAY_API_KEY && env.VERCEL_AI_GATEWAY_API_KEY) {
+    env.AI_GATEWAY_API_KEY = env.VERCEL_AI_GATEWAY_API_KEY
+  }
 }
+applyGatewayKeyAlias()
 
 export const componentSpecSchema = z
   .object({
