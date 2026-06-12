@@ -1,5 +1,12 @@
 # AG-UI integration design
 
+> **Status (2026-06-12): implemented.** Phases 1–3 are built and committed
+> (`63119a6`, `867efa9`, `1ae95c6`); 176 tests green. Known deviations from this
+> design: `kindsAsTools` and progressive partial-args rendering deferred;
+> `sendAction` not yet exposed (wire `onAction` manually); HITL lives in
+> `hitl.ts` with tool registries in `agent.ts` rather than a single `tools.ts`.
+> Current state, concerns, and next steps: see `docs/HANDOFF.md`.
+
 Goal: make stream-ui a first-class AG-UI client. A new adapter package consumes AG-UI run
 events and drives the existing registry/renderer core; user interactions and frontend-tool
 results flow back per the protocol. Core stays vanilla-DOM, zero-dep, headless.
