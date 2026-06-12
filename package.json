@@ -23,12 +23,20 @@
   "publishConfig": {
     "access": "public"
   },
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "tokens": "bun run scripts/design-to-css.ts",
     "lint:design": "bun run scripts/lint-design.ts",
     "diff:design": "bunx @google/design.md@latest diff",
-    "build": "bun run tokens && tsup src/index.ts --format esm --dts --clean && bun run scripts/build-styles.ts",
+    "build": "bun run tokens && tsup src/index.ts --format esm --dts --clean && bun run scripts/build-styles.ts && bun run build:agui",
+    "build:agui": "cd packages/agui && bun run build",
     "dev": "bun run tokens && tsup src/index.ts --format esm --dts --watch --onSuccess \"bun run scripts/build-styles.ts\"",
     "playground": "bun run tokens && vite",
     "playground:build": "vite build",
@@ -36,12 +44,19 @@
     "playground:full": "bun run playground/scripts/run-full.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p packages/agui",
     "lint": "biome check .",
     "format": "biome format --write .",
     "prepublishOnly": "bun run build"
   },
-  "keywords": ["ui", "framework", "ai", "ai-agent", "streaming", "generative-ui"],
+  "keywords": [
+    "ui",
+    "framework",
+    "ai",
+    "ai-agent",
+    "streaming",
+    "generative-ui"
+  ],
   "author": "Eric Baruch",
   "license": "MIT",
   "devDependencies": {
@@ -57,5 +72,7 @@
     "yaml": "^2.8.3",
     "zod": "^4.3.6"
   },
-  "trustedDependencies": ["@biomejs/biome"]
+  "trustedDependencies": [
+    "@biomejs/biome"
+  ]
 }

@@ -1,4 +1,4 @@
-import type { ActionHandler, AnySpec, Renderer } from './types'
+import type { ActionHandler, AnySpec, Renderer, SpecSchema } from './types'
 
 // ─── kind → renderer registry ───────────────────────────────────────────
 // Built-in renderers are auto-registered when `stream-ui` is imported
@@ -7,13 +7,27 @@ import type { ActionHandler, AnySpec, Renderer } from './types'
 // individual renderer in `components.ts` is a pure function and can be
 // called directly without going through the registry at all.
 const registry = new Map<string, Renderer>()
+const schemas = new Map<string, SpecSchema>()
 
-export function register<T extends AnySpec>(kind: string, renderer: Renderer<T>): void {
+export function register<T extends AnySpec>(
+  kind: string,
+  renderer: Renderer<T>,
+  schema?: SpecSchema,
+): void {
   registry.set(kind, renderer as Renderer)
+  // Re-registering replaces the kind wholesale — a stale schema must not
+  // outlive the renderer it described.
+  if (schema) schemas.set(kind, schema)
+  else schemas.delete(kind)
 }
 
 export function unregister(kind: string): boolean {
+  schemas.delete(kind)
   return registry.delete(kind)
+}
+
+export function getSchema(kind: string): SpecSchema | undefined {
+  return schemas.get(kind)
 }
 
 export function getRenderer(kind: string): Renderer | undefined {

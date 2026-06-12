@@ -130,6 +130,14 @@ export const BUILTIN_KINDS = [
 // fully renderable. The agent treats every spec as JSON anyway.
 export type AnySpec = { kind: string; [key: string]: unknown }
 
+// ─── spec schema ────────────────────────────────────────────────────────
+// A plain JSON Schema object describing a kind's spec shape. Optional —
+// kinds registered with a schema become self-describing, which lets
+// adapters (e.g. AG-UI) expose them in an agent's tool schema. Child spec
+// arrays reference '#/$defs/componentSpec'; whoever assembles the final
+// tool schema supplies that definition.
+export type SpecSchema = Record<string, unknown>
+
 // ─── renderer signature ─────────────────────────────────────────────────
 // A renderer takes a spec and an optional action callback, returns a DOM
 // element. That's it. No global state, no framework lifecycle — call them

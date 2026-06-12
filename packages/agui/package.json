@@ -1,0 +1,60 @@
+{
+  "name": "@baruch-eric/stream-ui-agui",
+  "version": "0.1.0",
+  "description": "AG-UI protocol adapter for stream-ui — connect any AG-UI-compatible agent to the vanilla-DOM renderer",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BaruchEric/stream-ui.git",
+    "directory": "packages/agui"
+  },
+  "homepage": "https://github.com/BaruchEric/stream-ui#readme",
+  "bugs": {
+    "url": "https://github.com/BaruchEric/stream-ui/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "cd ../.. && vitest run packages/agui"
+  },
+  "keywords": [
+    "ag-ui",
+    "agent",
+    "ui",
+    "ai",
+    "streaming",
+    "generative-ui",
+    "stream-ui"
+  ],
+  "author": "Eric Baruch",
+  "license": "MIT",
+  "dependencies": {
+    "@ag-ui/core": "^0.0.57",
+    "fast-json-patch": "^3.1.1"
+  },
+  "peerDependencies": {
+    "@baruch-eric/stream-ui": ">=0.8.0"
+  },
+  "peerDependenciesMeta": {
+    "@baruch-eric/stream-ui": {
+      "optional": true
+    }
+  },
+  "devDependencies": {}
+}

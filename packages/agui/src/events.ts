@@ -1,0 +1,322 @@
+import { EventType } from '@ag-ui/core'
+import {
+  type ActionHandler,
+  type AnySpec,
+  append,
+  createElement,
+  render,
+} from '@baruch-eric/stream-ui'
+
+// ─── AG-UI event → stream-ui dispatch ────────────────────────────────────
+// One dispatcher per run target. `handle` consumes already-parsed AG-UI
+// events one at a time (transport-agnostic: feed it from SSE, a recording,
+// or any observable). It never throws on agent output — malformed specs,
+// args, and unknown event types are warn-and-skip, matching the core
+// renderer's unknown-kind behavior.
+
+export type AguiEvent = { type: string; [key: string]: unknown }
+
+export type ToolResultMessage = {
+  id: string
+  role: 'tool'
+  content: string
+  toolCallId: string
+}
+
+export type AssistantToolCallMessage = {
+  id: string
+  role: 'assistant'
+  toolCalls: Array<{
+    id: string
+    type: 'function'
+    function: { name: string; arguments: string }
+  }>
+}
+
+export type DispatcherOptions = {
+  container: HTMLElement
+  /** Forwarded to every rendered spec, so interactive components fire. */
+  onAction?: ActionHandler
+  /** Phase-2 hook (frontend tools / HITL): return true if the call was handled. */
+  routeToolCall?: (name: string, args: unknown, toolCallId: string) => boolean
+  /** A tool result to feed back to the agent on the next run. */
+  onToolResultMessage?: (message: ToolResultMessage) => void
+  /** A completed assistant text message (for run-input history). */
+  onTextMessage?: (message: { id: string; content: string }) => void
+  /** A completed assistant tool-call message (for run-input history). */
+  onAssistantToolCallMessage?: (message: AssistantToolCallMessage) => void
+  /** Server replaced the transcript wholesale (MESSAGES_SNAPSHOT). */
+  onMessagesSnapshot?: (messages: unknown[]) => void
+  onUnhandledToolCall?: (name: string, args: unknown, toolCallId: string) => void
+  onToolResult?: (toolCallId: string, content: string) => void
+  onStateSnapshot?: (snapshot: unknown) => void
+  onStateDelta?: (delta: unknown[]) => void
+  onThinking?: (delta: string) => void
+  onLifecycle?: (event: AguiEvent) => void
+  onError?: (message: string, code?: string) => void
+  onCustom?: (name: string, value: unknown) => void
+  onRaw?: (event: unknown) => void
+  onActivity?: (event: AguiEvent) => void
+  warn?: (message: string) => void
+}
+
+type SnapshotMessage = {
+  id: string
+  role: string
+  content?: unknown
+  toolCalls?: Array<{ id: string; function: { name: string; arguments: string } }>
+}
+
+function isSpec(value: unknown): value is AnySpec {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { kind?: unknown }).kind === 'string'
+  )
+}
+
+export function createDispatcher(options: DispatcherOptions) {
+  const warn = options.warn ?? ((message: string) => console.warn(message))
+  const textMessages = new Map<string, { content: string; el: HTMLElement | null; role: string }>()
+  const toolCalls = new Map<string, { name: string; args: string; parentMessageId?: string }>()
+  const seenToolCalls = new Set<string>()
+  let openChunkTextId: string | null = null
+  let openChunkToolId: string | null = null
+
+  function appendParagraph(content: string): HTMLElement {
+    const el = createElement({ kind: 'paragraph', content }, options.onAction)
+    options.container.appendChild(el)
+    return el
+  }
+
+  function startTextMessage(messageId: string, role: string): void {
+    const el = role === 'assistant' ? appendParagraph('') : null
+    textMessages.set(messageId, { content: '', el, role })
+  }
+
+  function endTextMessage(messageId: string): void {
+    const entry = textMessages.get(messageId)
+    if (!entry) return
+    if (entry.role === 'assistant' && entry.content !== '') {
+      options.onTextMessage?.({ id: messageId, content: entry.content })
+    }
+  }
+
+  function appendTextDelta(messageId: string, delta: string): void {
+    const entry = textMessages.get(messageId)
+    if (!entry) {
+      warn(`[stream-ui-agui] text delta for unknown message: ${messageId}`)
+      return
+    }
+    entry.content += delta
+    if (entry.el) {
+      const next = createElement({ kind: 'paragraph', content: entry.content }, options.onAction)
+      entry.el.replaceWith(next)
+      entry.el = next
+    }
+  }
+
+  function routeToolCall(name: string, args: unknown, toolCallId: string): void {
+    if (name === 'render_ui' || name === 'append_ui') {
+      const spec = (args as { spec?: unknown })?.spec
+      if (!isSpec(spec)) {
+        warn(`[stream-ui-agui] ${name} call ${toolCallId} carried no usable spec`)
+        return
+      }
+      if (name === 'render_ui') render(spec, options.container, options.onAction)
+      else append(spec, options.container, options.onAction)
+      options.onToolResultMessage?.({
+        id: `result-${toolCallId}`,
+        role: 'tool',
+        toolCallId,
+        content: JSON.stringify({ ok: true }),
+      })
+      return
+    }
+    if (options.routeToolCall?.(name, args, toolCallId)) return
+    options.onUnhandledToolCall?.(name, args, toolCallId)
+  }
+
+  function endToolCall(toolCallId: string): void {
+    const entry = toolCalls.get(toolCallId)
+    if (!entry) {
+      warn(`[stream-ui-agui] end for unknown tool call: ${toolCallId}`)
+      return
+    }
+    toolCalls.delete(toolCallId)
+    seenToolCalls.add(toolCallId)
+    const rawArgs = entry.args === '' ? '{}' : entry.args
+    let args: unknown
+    try {
+      args = JSON.parse(rawArgs)
+    } catch {
+      warn(`[stream-ui-agui] malformed args for tool call ${toolCallId} (${entry.name})`)
+      return
+    }
+    options.onAssistantToolCallMessage?.({
+      id: entry.parentMessageId ?? toolCallId,
+      role: 'assistant',
+      toolCalls: [
+        { id: toolCallId, type: 'function', function: { name: entry.name, arguments: rawArgs } },
+      ],
+    })
+    routeToolCall(entry.name, args, toolCallId)
+  }
+
+  // CHUNK events are an all-optional convenience encoding; expand them into
+  // the START/CONTENT(ARGS)/END triples the rest of the dispatcher speaks.
+  function closeOpenChunks(except?: 'text' | 'tool'): void {
+    if (openChunkTextId && except !== 'text') {
+      endTextMessage(openChunkTextId)
+      openChunkTextId = null
+    }
+    if (openChunkToolId && except !== 'tool') {
+      endToolCall(openChunkToolId)
+      openChunkToolId = null
+    }
+  }
+
+  function handleMessagesSnapshot(messages: SnapshotMessage[]): void {
+    options.onMessagesSnapshot?.(messages)
+    for (const message of messages) {
+      if (message.role !== 'assistant') continue
+      for (const toolCall of message.toolCalls ?? []) {
+        if (seenToolCalls.has(toolCall.id)) continue
+        seenToolCalls.add(toolCall.id)
+        let args: unknown
+        try {
+          args = JSON.parse(toolCall.function.arguments)
+        } catch {
+          warn(`[stream-ui-agui] malformed args in snapshot tool call ${toolCall.id}`)
+          continue
+        }
+        routeToolCall(toolCall.function.name, args, toolCall.id)
+      }
+      if (typeof message.content === 'string' && message.content !== '') {
+        if (!textMessages.has(message.id)) {
+          textMessages.set(message.id, {
+            content: message.content,
+            el: appendParagraph(message.content),
+            role: 'assistant',
+          })
+        }
+      }
+    }
+  }
+
+  function handle(event: AguiEvent): void {
+    if (event.type !== EventType.TEXT_MESSAGE_CHUNK && event.type !== EventType.TOOL_CALL_CHUNK) {
+      closeOpenChunks()
+    }
+    switch (event.type) {
+      case EventType.TEXT_MESSAGE_START:
+        startTextMessage(event.messageId as string, (event.role as string) ?? 'assistant')
+        break
+      case EventType.TEXT_MESSAGE_CONTENT:
+        appendTextDelta(event.messageId as string, event.delta as string)
+        break
+      case EventType.TEXT_MESSAGE_END:
+        endTextMessage(event.messageId as string)
+        break
+      case EventType.TEXT_MESSAGE_CHUNK: {
+        const messageId = (event.messageId as string) ?? openChunkTextId
+        if (!messageId) {
+          warn('[stream-ui-agui] text chunk with no messageId and no open chunk')
+          break
+        }
+        if (messageId !== openChunkTextId) {
+          closeOpenChunks()
+          startTextMessage(messageId, (event.role as string) ?? 'assistant')
+          openChunkTextId = messageId
+        }
+        if (typeof event.delta === 'string') appendTextDelta(messageId, event.delta)
+        break
+      }
+      case EventType.TOOL_CALL_START:
+        toolCalls.set(event.toolCallId as string, {
+          name: event.toolCallName as string,
+          args: '',
+        })
+        break
+      case EventType.TOOL_CALL_ARGS: {
+        const entry = toolCalls.get(event.toolCallId as string)
+        if (!entry) {
+          warn(`[stream-ui-agui] args for unknown tool call: ${event.toolCallId}`)
+          break
+        }
+        entry.args += event.delta as string
+        break
+      }
+      case EventType.TOOL_CALL_END:
+        endToolCall(event.toolCallId as string)
+        break
+      case EventType.TOOL_CALL_CHUNK: {
+        const toolCallId = (event.toolCallId as string) ?? openChunkToolId
+        if (!toolCallId) {
+          warn('[stream-ui-agui] tool chunk with no toolCallId and no open chunk')
+          break
+        }
+        if (toolCallId !== openChunkToolId) {
+          closeOpenChunks()
+          toolCalls.set(toolCallId, { name: (event.toolCallName as string) ?? '', args: '' })
+          openChunkToolId = toolCallId
+        }
+        if (typeof event.delta === 'string') {
+          const entry = toolCalls.get(toolCallId)
+          if (entry) entry.args += event.delta
+        }
+        break
+      }
+      case EventType.TOOL_CALL_RESULT:
+        options.onToolResult?.(event.toolCallId as string, event.content as string)
+        break
+      case EventType.MESSAGES_SNAPSHOT:
+        handleMessagesSnapshot((event.messages as SnapshotMessage[]) ?? [])
+        break
+      case EventType.STATE_SNAPSHOT:
+        options.onStateSnapshot?.(event.snapshot)
+        break
+      case EventType.STATE_DELTA:
+        options.onStateDelta?.((event.delta as unknown[]) ?? [])
+        break
+      case EventType.ACTIVITY_SNAPSHOT:
+      case EventType.ACTIVITY_DELTA:
+        options.onActivity?.(event)
+        break
+      case EventType.RUN_STARTED:
+      case EventType.RUN_FINISHED:
+      case EventType.STEP_STARTED:
+      case EventType.STEP_FINISHED:
+        options.onLifecycle?.(event)
+        break
+      case EventType.RUN_ERROR:
+        options.onError?.(event.message as string, event.code as string | undefined)
+        break
+      case EventType.REASONING_MESSAGE_CONTENT:
+      case EventType.THINKING_TEXT_MESSAGE_CONTENT:
+        if (typeof event.delta === 'string') options.onThinking?.(event.delta)
+        break
+      case EventType.REASONING_START:
+      case EventType.REASONING_MESSAGE_START:
+      case EventType.REASONING_MESSAGE_END:
+      case EventType.REASONING_MESSAGE_CHUNK:
+      case EventType.REASONING_END:
+      case EventType.REASONING_ENCRYPTED_VALUE:
+      case EventType.THINKING_START:
+      case EventType.THINKING_END:
+      case EventType.THINKING_TEXT_MESSAGE_START:
+      case EventType.THINKING_TEXT_MESSAGE_END:
+        break
+      case EventType.RAW:
+        options.onRaw?.(event.event)
+        break
+      case EventType.CUSTOM:
+        options.onCustom?.(event.name as string, event.value)
+        break
+      default:
+        warn(`[stream-ui-agui] unknown event type: ${event.type}`)
+    }
+  }
+
+  return { handle }
+}

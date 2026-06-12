@@ -16,13 +16,14 @@
 
 import { builtins } from './components'
 import { createElement, register } from './registry'
+import { BUILTIN_SCHEMAS } from './schemas'
 import type { ActionHandler, AnySpec, ComponentSpec, Renderer } from './types'
 import { BUILTIN_KINDS } from './types'
 
 // Auto-register every built-in on module load. Consumers can call
 // `unregister('button')` afterward if they want to disable a built-in.
 for (const kind of BUILTIN_KINDS) {
-  register(kind, builtins[kind] as Renderer)
+  register(kind, builtins[kind] as Renderer, BUILTIN_SCHEMAS[kind])
 }
 
 export const VERSION = '0.7.0'
@@ -32,12 +33,14 @@ export { builtins } from './components'
 export {
   createElement,
   getRenderer,
+  getSchema,
   hasKind,
   listKinds,
   register,
   unregister,
 } from './registry'
 export { safeHref, safeImageSrc } from './safe-url'
+export { BUILTIN_SCHEMAS } from './schemas'
 export type {
   ActionEvent,
   ActionHandler,
@@ -56,6 +59,7 @@ export type {
   Renderer,
   SelectOption,
   SpecOf,
+  SpecSchema,
   ValidationRules,
 } from './types'
 export { applyMask, validate } from './validation'
