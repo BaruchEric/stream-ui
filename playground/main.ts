@@ -4,18 +4,18 @@ import {
   type ActionEvent,
   type ActionHandler,
   type AnySpec,
-  type ComponentSpec,
-  VERSION,
   append,
+  type ComponentSpec,
   listKinds,
   register,
   render,
+  VERSION,
 } from '../src/index'
 import {
   type LayoutPreset,
   type ResizerPair,
-  type ThemePreset,
   readSettings,
+  type ThemePreset,
   writeSettings,
 } from './settings'
 import { mountSettingsPopover } from './settings-ui'
