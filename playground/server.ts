@@ -12,16 +12,10 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import {
-  type AgentEvent,
-  applyGatewayKeyAlias,
-  hasAnyApiKey,
-  parseAgentBody,
-  runAgent,
-  sseEncode,
-} from '../api/agent-core'
-import { runMockAgent, sseEncodeEvent } from '../api/agui-core'
+import { applyGatewayKeyAlias, hasAnyApiKey, parseAgentBody, runAgent } from '../api/agent-core'
+import { runMockAgent } from '../api/agui-core'
 import { DEFAULT_MODEL } from '../api/model'
+import { sseEncode, sseStreamResponse } from '../api/sse'
 
 function loadEnvFile(file: string): void {
   if (!existsSync(file)) return
@@ -67,25 +61,9 @@ async function handleAgent(req: Request): Promise<Response> {
   const parsed = parseAgentBody(body)
   if ('error' in parsed) return new Response(parsed.error, { status: 400 })
 
-  const stream = new ReadableStream({
-    async start(controller) {
-      const encoder = new TextEncoder()
-      const send = (event: AgentEvent) => {
-        controller.enqueue(encoder.encode(sseEncode(event)))
-      }
-      await runAgent(parsed.messages, MODEL, send)
-      controller.close()
-    },
-  })
-
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    },
-  })
+  return sseStreamResponse((write) =>
+    runAgent(parsed.messages, MODEL, (event) => write(sseEncode(event))),
+  )
 }
 
 // AG-UI endpoint: the mock keyword-routed agent speaking AG-UI events over
@@ -97,23 +75,7 @@ async function handleAguiRun(req: Request): Promise<Response> {
   } catch {
     return new Response('Invalid JSON', { status: 400 })
   }
-  const stream = new ReadableStream({
-    async start(controller) {
-      const encoder = new TextEncoder()
-      await runMockAgent(input, (event) => {
-        controller.enqueue(encoder.encode(sseEncodeEvent(event)))
-      })
-      controller.close()
-    },
-  })
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    },
-  })
+  return sseStreamResponse((write) => runMockAgent(input, (event) => write(sseEncode(event))))
 }
 
 const server = Bun.serve({

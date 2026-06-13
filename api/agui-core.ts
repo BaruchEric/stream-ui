@@ -12,6 +12,16 @@
 
 export type MockEvent = { type: string; [key: string]: unknown }
 
+// One prompt per demo flow, in routeKeywords order. The playground's
+// suggestion chips and the fallback help text both derive from this list.
+export const DEMO_PROMPTS: readonly string[] = [
+  'build a signup form',
+  'delete my reports',
+  'interrupt delete my reports',
+  'show the counter',
+  'what time is it?',
+]
+
 type MockToolCall = { id: string; function: { name: string; arguments: string } }
 type MockMessage = {
   id: string
@@ -27,10 +37,6 @@ type MockInput = {
   messages?: MockMessage[]
   tools?: Array<{ name: string }>
   resume?: Array<{ interruptId: string; status: string; payload?: unknown }>
-}
-
-export function sseEncodeEvent(event: MockEvent): string {
-  return `data: ${JSON.stringify(event)}\n\n`
 }
 
 let counter = 0
@@ -87,6 +93,19 @@ async function streamToolCall(
 
 const renderUi = (send: Send, sleep: () => Promise<void>, spec: unknown) =>
   streamToolCall(send, sleep, 'render_ui', { spec })
+
+const outcomeAlert = (
+  send: Send,
+  sleep: () => Promise<void>,
+  approved: boolean,
+  confirmed: string,
+  cancelled: string,
+) =>
+  renderUi(send, sleep, {
+    kind: 'alert',
+    variant: approved ? 'success' : 'warning',
+    content: approved ? confirmed : cancelled,
+  })
 
 // ─── specs ───────────────────────────────────────────────────────────────
 
@@ -150,13 +169,13 @@ export async function runMockAgent(input: MockInput, send: Send, delayMs = 30): 
         (entry.payload as { action?: string } | undefined)?.action !== 'cancel',
     )
     await streamText(send, sleep, approved ? 'Resuming — confirmed.' : 'Okay, leaving it alone.')
-    await renderUi(send, sleep, {
-      kind: 'alert',
-      variant: approved ? 'success' : 'warning',
-      content: approved
-        ? 'Interrupt resolved: action completed.'
-        : 'Interrupt resolved: cancelled.',
-    })
+    await outcomeAlert(
+      send,
+      sleep,
+      approved,
+      'Interrupt resolved: action completed.',
+      'Interrupt resolved: cancelled.',
+    )
   } else if (last?.role === 'tool' && last.toolCallId) {
     const toolName = toolNameFor(messages, last.toolCallId)
     const content = typeof last.content === 'string' ? last.content : ''
@@ -168,11 +187,13 @@ export async function runMockAgent(input: MockInput, send: Send, delayMs = 30): 
         // fall through to cancelled
       }
       const approved = action === 'confirm'
-      await renderUi(send, sleep, {
-        kind: 'alert',
-        variant: approved ? 'success' : 'warning',
-        content: approved ? 'Confirmed — 3 reports deleted.' : 'Cancelled — nothing was touched.',
-      })
+      await outcomeAlert(
+        send,
+        sleep,
+        approved,
+        'Confirmed — 3 reports deleted.',
+        'Cancelled — nothing was touched.',
+      )
     } else if (toolName === 'get_local_time') {
       await streamText(send, sleep, 'Fresh from your browser:')
       await renderUi(send, sleep, {
@@ -249,11 +270,11 @@ async function routeKeywords(
     return null
   }
 
+  const suggestions = DEMO_PROMPTS.map((p) => `"${p}"`)
   await streamText(
     send,
     sleep,
-    `You said: "${text}". Try "build a signup form", "delete my reports", ` +
-      '"interrupt delete my reports", "show the counter", or "what time is it?".',
+    `You said: "${text}". Try ${suggestions.slice(0, -1).join(', ')}, or ${suggestions.at(-1)}.`,
   )
   await renderUi(send, sleep, {
     kind: 'card',

@@ -17,7 +17,7 @@ export type StateStore<T = unknown> = {
 
 export function createStateStore<T>(
   initial: T,
-  warn: (message: string) => void = (message) => console.warn(message),
+  warn: (message: string) => void = console.warn,
 ): StateStore<T> {
   let state = initial
   const listeners = new Set<(state: T) => void>()

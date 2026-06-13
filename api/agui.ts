@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { type MockEvent, runMockAgent, sseEncodeEvent } from './agui-core.js'
+import { type MockEvent, runMockAgent } from './agui-core.js'
+import { sseEncode, startSseResponse } from './sse.js'
 
 export const config = {
   maxDuration: 60,
@@ -19,14 +20,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return
   }
 
-  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8')
-  res.setHeader('Cache-Control', 'no-cache, no-transform')
-  res.setHeader('Connection', 'keep-alive')
-  res.setHeader('X-Accel-Buffering', 'no')
-  res.flushHeaders?.()
+  startSseResponse(res)
 
   const send = (event: MockEvent) => {
-    res.write(sseEncodeEvent(event))
+    res.write(sseEncode(event))
   }
 
   try {

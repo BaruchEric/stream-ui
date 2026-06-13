@@ -37,6 +37,17 @@ const validationProp = {
   additionalProperties: false,
 } as const
 
+// Field properties shared by the standalone `input` kind and `form` field
+// items (FormField in types.ts); `input` adds value/action on top.
+const fieldProps = {
+  name: { type: 'string' },
+  label: { type: 'string' },
+  type: inputTypeProp,
+  placeholder: { type: 'string' },
+  format: inputFormatProp,
+  validation: validationProp,
+} as const
+
 function spec(
   kind: ComponentKind,
   properties: Record<string, unknown>,
@@ -119,14 +130,9 @@ export const BUILTIN_SCHEMAS: Record<ComponentKind, SpecSchema> = {
   input: spec(
     'input',
     {
-      name: { type: 'string' },
-      label: { type: 'string' },
-      type: inputTypeProp,
-      placeholder: { type: 'string' },
+      ...fieldProps,
       value: { type: 'string' },
       action: { type: 'string', description: 'ActionEvent.action fired on Enter/change' },
-      format: inputFormatProp,
-      validation: validationProp,
     },
     ['name', 'label'],
   ),
@@ -180,14 +186,7 @@ export const BUILTIN_SCHEMAS: Record<ComponentKind, SpecSchema> = {
         type: 'array',
         items: {
           type: 'object',
-          properties: {
-            name: { type: 'string' },
-            label: { type: 'string' },
-            type: inputTypeProp,
-            placeholder: { type: 'string' },
-            format: inputFormatProp,
-            validation: validationProp,
-          },
+          properties: fieldProps,
           required: ['name', 'label', 'type'],
           additionalProperties: false,
         },

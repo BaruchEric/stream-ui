@@ -10,6 +10,9 @@
  *   await agent.sendMessage('Build me a signup form')
  */
 
+// Re-exported so consumers can match lifecycle/event types without
+// hardcoding pre-1.0 protocol strings.
+export { EventType } from '@ag-ui/core'
 export {
   type AguiAgentOptions,
   AguiRunError,
@@ -27,5 +30,5 @@ export {
 export { type RenderAndWaitOptions, RunCancelledError, renderAndWait } from './hitl'
 export { type HttpSourceConfig, httpSource, parseSse, type RunSource } from './http'
 export { createReadables, type Readables } from './readables'
-export { componentSpecUnion, renderTools } from './schema'
+export { APPEND_TOOL, componentSpecUnion, RENDER_TOOL, renderTools } from './schema'
 export { createStateStore, type StateStore } from './state'

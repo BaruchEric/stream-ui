@@ -19,6 +19,7 @@ import {
   writeSettings,
 } from './settings'
 import { mountSettingsPopover } from './settings-ui'
+import { mountSuggestionChips } from './suggestions'
 
 // ─── Message state and localStorage ─────────────────────────────────────
 
@@ -114,24 +115,16 @@ const SUGGESTED_PROMPTS: readonly string[] = [
   'add a checkbox',
 ]
 
-function renderSuggestions(): void {
-  chatSuggestions.replaceChildren(
-    ...SUGGESTED_PROMPTS.map((prompt) => {
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      btn.className = 'chat-suggestion'
-      btn.textContent = prompt
-      btn.addEventListener('click', () => {
-        if (chatInput.disabled) return
-        chatInput.value = prompt
-        chatForm.requestSubmit()
-      })
-      return btn
-    }),
-  )
-}
-
-renderSuggestions()
+mountSuggestionChips(
+  chatSuggestions,
+  SUGGESTED_PROMPTS,
+  (prompt) => {
+    if (chatInput.disabled) return
+    chatInput.value = prompt
+    chatForm.requestSubmit()
+  },
+  'chat-suggestion',
+)
 
 console.log(`[stream-ui] playground v${VERSION} ready`)
 

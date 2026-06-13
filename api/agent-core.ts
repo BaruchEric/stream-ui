@@ -151,10 +151,6 @@ export type AgentEvent =
   | { type: 'done' }
   | { type: 'error'; error: string }
 
-export function sseEncode(event: AgentEvent): string {
-  return `data: ${JSON.stringify(event)}\n\n`
-}
-
 export function hasAnyApiKey(): boolean {
   return Boolean(
     process.env.AI_GATEWAY_API_KEY ||

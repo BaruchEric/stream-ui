@@ -8,10 +8,10 @@ import {
 } from '@ag-ui/core'
 import type { ActionHandler, AnySpec, SpecSchema } from '@baruch-eric/stream-ui'
 import type { Operation } from 'fast-json-patch'
-import { type AguiEvent, createDispatcher } from './events'
+import { type AguiEvent, createDispatcher, toolResultMessage } from './events'
 import { renderAndWait } from './hitl'
 import { httpSource, type RunSource } from './http'
-import { createReadables } from './readables'
+import { createReadables, serializeValue } from './readables'
 import { renderTools } from './schema'
 import { createStateStore } from './state'
 
@@ -73,13 +73,8 @@ type HitlTool = {
   mode: 'append' | 'replace'
 }
 
-function serializeToolResult(result: unknown): string {
-  if (typeof result === 'string') return result
-  return JSON.stringify(result) ?? 'null'
-}
-
 export function createAguiAgent(options: AguiAgentOptions) {
-  const warn = options.warn ?? ((message: string) => console.warn(message))
+  const warn = options.warn ?? console.warn
   const configuredSource =
     options.source ??
     (options.url ? httpSource({ url: options.url, headers: options.headers, warn }) : null)
@@ -148,12 +143,7 @@ export function createAguiAgent(options: AguiAgentOptions) {
           pendingInterrupts.delete(interruptId)
           resumeQueue.push({ interruptId, status: 'resolved', payload: action })
         } else {
-          messages.push({
-            id: `result-${toolCallId}`,
-            role: 'tool',
-            toolCallId,
-            content: JSON.stringify(action),
-          })
+          messages.push(toolResultMessage(toolCallId, JSON.stringify(action)))
         }
         maybeAutoRun()
       })
@@ -166,11 +156,11 @@ export function createAguiAgent(options: AguiAgentOptions) {
     const work = (async () => {
       let content: string
       try {
-        content = serializeToolResult(await tool.handler(args))
+        content = serializeValue(await tool.handler(args))
       } catch (error) {
         content = `Error: ${error instanceof Error ? error.message : String(error)}`
       }
-      messages.push({ id: `result-${toolCallId}`, role: 'tool', toolCallId, content })
+      messages.push(toolResultMessage(toolCallId, content))
       if (tool.followUp) followUpQueued = true
     })()
     pendingToolWork.push(work)
@@ -250,10 +240,7 @@ export function createAguiAgent(options: AguiAgentOptions) {
 
   function toolDefs(): Tool[] {
     const defs: Tool[] = renderTools()
-    for (const [name, tool] of frontendTools) {
-      defs.push({ name, description: tool.description ?? '', parameters: tool.parameters })
-    }
-    for (const [name, tool] of hitlTools) {
+    for (const [name, tool] of [...frontendTools, ...hitlTools]) {
       defs.push({ name, description: tool.description ?? '', parameters: tool.parameters })
     }
     return defs
@@ -291,8 +278,8 @@ export function createAguiAgent(options: AguiAgentOptions) {
     }
   }
 
+  // Callers guard: sendMessage/run via guardIdle, maybeAutoRun via `running`.
   async function runChain(): Promise<RunResult> {
-    if (running) throw new Error('[stream-ui-agui] a run is already in progress')
     running = true
     try {
       let result = await runOnce()

@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { type AgentEvent, parseAgentBody, runAgent, sseEncode } from './agent-core.js'
+import { type AgentEvent, parseAgentBody, runAgent } from './agent-core.js'
 import { resolveModel } from './model.js'
+import { sseEncode, startSseResponse } from './sse.js'
 
 export const config = {
   maxDuration: 300,
@@ -20,11 +21,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const model = resolveModel(req.body as { model?: unknown } | undefined, process.env)
 
-  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8')
-  res.setHeader('Cache-Control', 'no-cache, no-transform')
-  res.setHeader('Connection', 'keep-alive')
-  res.setHeader('X-Accel-Buffering', 'no')
-  res.flushHeaders?.()
+  startSseResponse(res)
 
   const send = (event: AgentEvent) => {
     res.write(sseEncode(event))

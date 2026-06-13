@@ -3,9 +3,12 @@ import {
   type ActionHandler,
   type AnySpec,
   append,
+  builtins,
   createElement,
+  getRenderer,
   render,
 } from '@baruch-eric/stream-ui'
+import { APPEND_TOOL, RENDER_TOOL } from './schema'
 
 // ─── AG-UI event → stream-ui dispatch ────────────────────────────────────
 // One dispatcher per run target. `handle` consumes already-parsed AG-UI
@@ -75,9 +78,15 @@ function isSpec(value: unknown): value is AnySpec {
   )
 }
 
+/** The adapter's tool-result message convention (shared with agent.ts). */
+export function toolResultMessage(toolCallId: string, content: string): ToolResultMessage {
+  return { id: `result-${toolCallId}`, role: 'tool', toolCallId, content }
+}
+
 export function createDispatcher(options: DispatcherOptions) {
-  const warn = options.warn ?? ((message: string) => console.warn(message))
+  const warn = options.warn ?? console.warn
   const textMessages = new Map<string, { content: string; el: HTMLElement | null; role: string }>()
+  const completedTextMessages = new Set<string>()
   const toolCalls = new Map<string, { name: string; args: string; parentMessageId?: string }>()
   const seenToolCalls = new Set<string>()
   let openChunkTextId: string | null = null
@@ -100,6 +109,11 @@ export function createDispatcher(options: DispatcherOptions) {
     if (entry.role === 'assistant' && entry.content !== '') {
       options.onTextMessage?.({ id: messageId, content: entry.content })
     }
+    // The dispatcher lives for the whole session — release the message text
+    // and the DOM reference (which keeps detached subtrees alive after a
+    // later render()), keeping only the id for snapshot dedupe.
+    textMessages.delete(messageId)
+    completedTextMessages.add(messageId)
   }
 
   function appendTextDelta(messageId: string, delta: string): void {
@@ -109,7 +123,14 @@ export function createDispatcher(options: DispatcherOptions) {
       return
     }
     entry.content += delta
-    if (entry.el) {
+    if (!entry.el) return
+    // One TEXT_MESSAGE_CONTENT event per token: when the paragraph renderer
+    // is the builtin (a <p> whose textContent is the content), append the
+    // delta in place — O(1) per token instead of an O(n) re-render. A custom
+    // paragraph renderer still gets the full re-render it may rely on.
+    if (getRenderer('paragraph') === builtins.paragraph) {
+      entry.el.append(delta)
+    } else {
       const next = createElement({ kind: 'paragraph', content: entry.content }, options.onAction)
       entry.el.replaceWith(next)
       entry.el = next
@@ -117,20 +138,15 @@ export function createDispatcher(options: DispatcherOptions) {
   }
 
   function routeToolCall(name: string, args: unknown, toolCallId: string): void {
-    if (name === 'render_ui' || name === 'append_ui') {
+    if (name === RENDER_TOOL || name === APPEND_TOOL) {
       const spec = (args as { spec?: unknown })?.spec
       if (!isSpec(spec)) {
         warn(`[stream-ui-agui] ${name} call ${toolCallId} carried no usable spec`)
         return
       }
-      if (name === 'render_ui') render(spec, options.container, options.onAction)
+      if (name === RENDER_TOOL) render(spec, options.container, options.onAction)
       else append(spec, options.container, options.onAction)
-      options.onToolResultMessage?.({
-        id: `result-${toolCallId}`,
-        role: 'tool',
-        toolCallId,
-        content: JSON.stringify({ ok: true }),
-      })
+      options.onToolResultMessage?.(toolResultMessage(toolCallId, JSON.stringify({ ok: true })))
       return
     }
     if (options.routeToolCall?.(name, args, toolCallId)) return
@@ -165,12 +181,12 @@ export function createDispatcher(options: DispatcherOptions) {
 
   // CHUNK events are an all-optional convenience encoding; expand them into
   // the START/CONTENT(ARGS)/END triples the rest of the dispatcher speaks.
-  function closeOpenChunks(except?: 'text' | 'tool'): void {
-    if (openChunkTextId && except !== 'text') {
+  function closeOpenChunks(): void {
+    if (openChunkTextId) {
       endTextMessage(openChunkTextId)
       openChunkTextId = null
     }
-    if (openChunkToolId && except !== 'tool') {
+    if (openChunkToolId) {
       endToolCall(openChunkToolId)
       openChunkToolId = null
     }
@@ -192,14 +208,17 @@ export function createDispatcher(options: DispatcherOptions) {
         }
         routeToolCall(toolCall.function.name, args, toolCall.id)
       }
-      if (typeof message.content === 'string' && message.content !== '') {
-        if (!textMessages.has(message.id)) {
-          textMessages.set(message.id, {
-            content: message.content,
-            el: appendParagraph(message.content),
-            role: 'assistant',
-          })
-        }
+      if (
+        typeof message.content === 'string' &&
+        message.content !== '' &&
+        !textMessages.has(message.id) &&
+        !completedTextMessages.has(message.id)
+      ) {
+        textMessages.set(message.id, {
+          content: message.content,
+          el: appendParagraph(message.content),
+          role: 'assistant',
+        })
       }
     }
   }

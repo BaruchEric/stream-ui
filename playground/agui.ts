@@ -6,7 +6,9 @@
 
 import '../src/design-tokens.css'
 import '../src/styles.css'
-import { createAguiAgent } from '../packages/agui/src/index'
+import { DEMO_PROMPTS } from '../api/agui-core'
+import { createAguiAgent, EventType } from '../packages/agui/src/index'
+import { mountSuggestionChips } from './suggestions'
 
 const stage = document.getElementById('agui-stage') as HTMLElement
 const thinking = document.getElementById('agui-thinking') as HTMLElement
@@ -39,11 +41,11 @@ const agent = createAguiAgent({
     }
   },
   onThinking: (delta) => {
-    thinking.textContent += delta
+    thinking.append(delta)
   },
   onLifecycle: (event) => {
-    if (event.type === 'RUN_STARTED') setStatus('agent running…')
-    if (event.type === 'RUN_FINISHED') setStatus('idle')
+    if (event.type === EventType.RUN_STARTED) setStatus('agent running…')
+    if (event.type === EventType.RUN_FINISHED) setStatus('idle')
   },
   onError: (message) => setStatus(message, true),
 })
@@ -107,18 +109,6 @@ form.addEventListener('submit', (event) => {
   void send(input.value)
 })
 
-for (const prompt of [
-  'build a signup form',
-  'delete my reports',
-  'interrupt delete my reports',
-  'show the counter',
-  'what time is it?',
-]) {
-  const chip = document.createElement('button')
-  chip.type = 'button'
-  chip.textContent = prompt
-  chip.addEventListener('click', () => void send(prompt))
-  suggestions.appendChild(chip)
-}
+mountSuggestionChips(suggestions, DEMO_PROMPTS, (prompt) => void send(prompt))
 
 setStatus('idle')

@@ -41,7 +41,7 @@ function parseBlock(block: string, warn: (message: string) => void): AguiEvent |
 
 export async function* parseSse(
   stream: ReadableStream<Uint8Array>,
-  warn: (message: string) => void = (message) => console.warn(message),
+  warn: (message: string) => void = console.warn,
 ): AsyncGenerator<AguiEvent> {
   const decoder = new TextDecoder()
   const reader = stream.getReader()
@@ -69,7 +69,7 @@ export async function* parseSse(
 
 export function httpSource(config: HttpSourceConfig): RunSource {
   const doFetch = config.fetchImpl ?? fetch
-  const warn = config.warn ?? ((message: string) => console.warn(message))
+  const warn = config.warn ?? console.warn
   return async function* (input, signal) {
     const response = await doFetch(config.url, {
       method: 'POST',

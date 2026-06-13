@@ -8,13 +8,16 @@ import type { Context } from '@ag-ui/core'
 export type Readables = {
   /** Register a readable. Returns a remove function. Re-adding a key replaces it. */
   add(key: string, get: () => unknown, description?: string): () => void
-  remove(key: string): void
   snapshot(): Context[]
 }
 
-export function createReadables(
-  warn: (message: string) => void = (message) => console.warn(message),
-): Readables {
+/** Strings pass through; everything else is JSON (undefined → 'null'). */
+export function serializeValue(value: unknown): string {
+  if (typeof value === 'string') return value
+  return JSON.stringify(value) ?? 'null'
+}
+
+export function createReadables(warn: (message: string) => void = console.warn): Readables {
   const entries = new Map<string, { description: string; get: () => unknown }>()
   return {
     add(key, get, description = key) {
@@ -23,18 +26,11 @@ export function createReadables(
         entries.delete(key)
       }
     },
-    remove(key) {
-      entries.delete(key)
-    },
     snapshot() {
       const context: Context[] = []
       for (const [key, { description, get }] of entries) {
         try {
-          const value = get()
-          context.push({
-            description,
-            value: typeof value === 'string' ? value : (JSON.stringify(value) ?? 'null'),
-          })
+          context.push({ description, value: serializeValue(get()) })
         } catch (error) {
           warn(`[stream-ui-agui] readable "${key}" threw — skipped (${String(error)})`)
         }
