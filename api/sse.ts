@@ -26,11 +26,38 @@ export function startSseResponse(res: VercelResponse): void {
 export function sseStreamResponse(
   run: (write: (chunk: string) => void) => Promise<void>,
 ): Response {
+  const encoder = new TextEncoder()
+  // `run` has no signal param, so the only lever we have once the client
+  // disconnects is to stop feeding the (now-errored) controller: cancel()
+  // flips `aborted`, and the write callback becomes a no-op thereafter.
+  let aborted = false
+  let closed = false
   const stream = new ReadableStream({
     async start(controller) {
-      const encoder = new TextEncoder()
-      await run((chunk) => controller.enqueue(encoder.encode(chunk)))
-      controller.close()
+      const close = () => {
+        if (closed) return // ReadableStream throws on double close/error
+        closed = true
+        controller.close()
+      }
+      try {
+        await run((chunk) => {
+          if (aborted || closed) return
+          controller.enqueue(encoder.encode(chunk))
+        })
+      } catch (err) {
+        if (!closed && !aborted) {
+          closed = true
+          controller.error(err)
+          return
+        }
+      } finally {
+        close()
+      }
+    },
+    cancel() {
+      // Client went away — signal the producer to stop enqueuing.
+      aborted = true
+      closed = true
     },
   })
   return new Response(stream, { headers: SSE_HEADERS })

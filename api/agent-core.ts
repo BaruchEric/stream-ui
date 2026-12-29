@@ -1,10 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import type { LanguageModel } from 'ai'
 import { stepCountIs, streamText, tool } from 'ai'
 import { z } from 'zod'
+import { sanitizeSpec } from '../src/prompt'
 import { CHART_SCHEMAS } from '../src/spec-schemas'
 import { BUILTIN_KINDS } from '../src/types'
+
+const GEMINI_FALLBACK_MODEL = 'gemini-2.5-pro'
 
 // Vercel AI SDK's gateway provider reads AI_GATEWAY_API_KEY; accept the longer
 // VERCEL_AI_GATEWAY_API_KEY as an alias. Runs at module load, but callers that
@@ -17,12 +22,25 @@ export function applyGatewayKeyAlias(env: Record<string, string | undefined> = p
 }
 applyGatewayKeyAlias()
 
-export const componentSpecSchema = z
-  .object({
-    kind: z.string().describe('Component kind, e.g. "button", "card", "alert"'),
-  })
-  .passthrough()
-  .describe('A stream-ui ComponentSpec. Include all fields the kind expects.')
+// Recursive schema. Gemini treats `passthrough()` as "anything goes for nested
+// objects" and silently drops `kind` from grandchildren — pricing cards inside
+// a grid, buttons inside a row, etc. Declaring `children` explicitly forces
+// the model to set `kind` on every level. Even with this, Gemini still drops
+// `kind` ~10% of the time on deeply nested specs, so `inferKind()` below is a
+// belt-and-braces post-processor.
+type ComponentSpecShape = { kind: string; children?: ComponentSpecShape[] } & Record<
+  string,
+  unknown
+>
+export const componentSpecSchema: z.ZodType<ComponentSpecShape> = z.lazy(() =>
+  z
+    .object({
+      kind: z.string().describe('Component kind, e.g. "button", "card", "alert"'),
+      children: z.array(componentSpecSchema).optional(),
+    })
+    .passthrough()
+    .describe('A stream-ui ComponentSpec. Include all fields the kind expects.'),
+)
 
 export type PlaygroundMessage =
   | { role: 'user'; kind: 'prompt'; text: string }
@@ -124,6 +142,11 @@ Input formats bundle validation + display masking:
   - 'credit-card' → validates 13-19 digits + formats as groups of 4
 
 Guidelines:
+0. EVERY object you emit — including every child of every children[] array,
+   no matter how deeply nested — MUST have a "kind" field. A button inside a
+   row inside a card inside a grid still needs kind:"button". Specs without
+   kind cannot render. Double-check every object before submitting the tool
+   call.
 1. Default to render_ui. Use append_ui only when the user says "add" or "also".
 2. Compose: wrap groups of components in card/stack/row/grid rather than
    emitting many top-level appends.
@@ -172,8 +195,32 @@ export function hasAnyApiKey(): boolean {
     process.env.AI_GATEWAY_API_KEY ||
       process.env.VERCEL_AI_GATEWAY_API_KEY ||
       process.env.ANTHROPIC_API_KEY ||
-      process.env.OPENAI_API_KEY,
+      process.env.OPENAI_API_KEY ||
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+      process.env.GEMINI_API_KEY,
   )
+}
+
+// Build the direct-provider Google client once at module load. Stateless and
+// only depends on the env key, which is fixed for the process lifetime.
+const googleKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? process.env.GEMINI_API_KEY
+const googleProvider = googleKey ? createGoogleGenerativeAI({ apiKey: googleKey }) : null
+
+// Pick the model handle to hand to streamText. With AI Gateway configured we
+// pass the slug through as a string and the gateway routes it. Without the
+// gateway, fall back to a direct provider — currently Google. If the user
+// chose a non-google preset (e.g. anthropic/...) but only has a Gemini key,
+// remap to a sane Gemini default rather than blowing up mid-stream.
+function resolveLanguageModel(modelString: string): LanguageModel {
+  // streamText accepts either a model handle or a gateway slug string; the
+  // type only declares the handle, so the string path needs an explicit cast.
+  if (process.env.AI_GATEWAY_API_KEY) return modelString as unknown as LanguageModel
+  if (googleProvider) {
+    const [providerSlug, ...rest] = modelString.split('/')
+    const id = providerSlug === 'google' && rest.length > 0 ? rest.join('/') : GEMINI_FALLBACK_MODEL
+    return googleProvider(id)
+  }
+  return modelString as unknown as LanguageModel
 }
 
 export function parseAgentBody(
@@ -197,7 +244,7 @@ export async function runAgent(
 ): Promise<void> {
   try {
     const result = streamText({
-      model,
+      model: resolveLanguageModel(model),
       system: systemPrompt,
       messages: toCoreMessages(messages),
       tools: {
@@ -220,8 +267,9 @@ export async function runAgent(
         const text = (part as { text?: string }).text ?? ''
         if (text) send({ type: 'thinking', text })
       } else if (part.type === 'tool-call') {
-        const spec = (part as { input?: { spec?: unknown } }).input?.spec
-        if (!spec) continue
+        const rawSpec = (part as { input?: { spec?: unknown } }).input?.spec
+        if (!rawSpec) continue
+        const spec = sanitizeSpec(rawSpec)
         if (part.toolName === 'render_ui') send({ type: 'render', spec })
         else if (part.toolName === 'append_ui') send({ type: 'append', spec })
       } else if (part.type === 'error') {

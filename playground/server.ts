@@ -112,6 +112,6 @@ console.log(`[stream-ui] playground server listening on http://localhost:${serve
 console.log(`[stream-ui] model: ${MODEL}`)
 if (!hasAnyApiKey()) {
   console.warn(
-    '[stream-ui] WARNING: no AI_GATEWAY_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY set — calls will fail.',
+    '[stream-ui] WARNING: no AI_GATEWAY_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY set — calls will fail.',
   )
 }

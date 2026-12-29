@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyGatewayKeyAlias, systemPrompt } from './agent-core'
+import { applyGatewayKeyAlias, componentSpecSchema, systemPrompt } from './agent-core'
 
 describe('applyGatewayKeyAlias', () => {
   it('copies VERCEL_AI_GATEWAY_API_KEY to AI_GATEWAY_API_KEY when unset', () => {
@@ -36,5 +36,18 @@ describe('systemPrompt', () => {
     expect(systemPrompt).toContain('fit the vertical scale to the data')
     expect(systemPrompt).toContain('a bar-chart starts at zero')
     expect(systemPrompt).toContain('unit in the chart title')
+  })
+})
+
+describe('nested specs', () => {
+  it('tells the model that every nested object needs a kind', () => {
+    expect(systemPrompt).toContain('MUST have a "kind" field')
+  })
+
+  it('refuses a child that has no kind', () => {
+    const nested = { kind: 'card', children: [{ kind: 'button', label: 'Go', action: 'go' }] }
+    expect(componentSpecSchema.safeParse(nested).success).toBe(true)
+    const broken = { kind: 'card', children: [{ label: 'Go', action: 'go' }] }
+    expect(componentSpecSchema.safeParse(broken).success).toBe(false)
   })
 })
