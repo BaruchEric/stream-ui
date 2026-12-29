@@ -227,7 +227,7 @@ for await (const chunk of textChunks) {
 }
 ```
 
-The parser keeps a string that is still growing, so a half-typed title shows as it arrives, and it drops a key whose value has not started.
+The parser keeps a string that is still growing, so a half-typed title shows as it arrives, and it drops a key whose value has not started. `feed()` also returns `complete`, which is true only once the text so far is one whole JSON value, so a loop can stop on it.
 
 ### Spec builders
 

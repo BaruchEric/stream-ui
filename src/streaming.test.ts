@@ -46,7 +46,50 @@ describe('parsePartialJson', () => {
   })
 })
 
+describe('parsePartialJson complete', () => {
+  it.each([
+    ['{"kind":"text","content":"hi"}'],
+    ['{"kind":"stack","children":[{"kind":"text","content":"a"}]}'],
+    [' {"a": {"b": []}} '],
+    ['[1, 2, 3]'],
+    ['"done"'],
+    ['true'],
+    ['42'],
+  ])('is true for the whole value %s', (input) => {
+    expect(parsePartialJson(input).complete).toBe(true)
+  })
+
+  it.each([
+    ['a string still open', '{"kind":"text","content":"hel'],
+    ['an object still open', '{"kind":"text"'],
+    ['a key cut short', '{"kind":"text","con'],
+    ['a key with no value yet', '{"kind":"text","content":'],
+    ['a comma with nothing after it', '{"kind":"text",'],
+    ['an array still open', '{"kind":"stack","children":[{"kind":"text"}'],
+    ['a keyword cut short', '{"kind":"checkbox","checked":tr'],
+    ['an escape cut short', '{"kind":"text","content":"a\\'],
+    ['a unicode escape cut short', '{"kind":"text","content":"\\u00'],
+    ['a number an object never closed', '{"kind":"progress","value":4'],
+    ['no input', ''],
+    ['text after the value', '{"kind":"text"} and more'],
+  ])('is false for %s', (_name, input) => {
+    expect(parsePartialJson(input).complete).toBe(false)
+  })
+
+  it('keeps the partial value while it reports the input as cut off', () => {
+    const r = parsePartialJson('{"kind":"text","content":"hel')
+    expect(r).toEqual({ value: { kind: 'text', content: 'hel' }, complete: false })
+  })
+})
+
 describe('PartialSpecStream', () => {
+  it('reports complete only on the feed that closes the spec', () => {
+    const stream = new PartialSpecStream()
+    expect(stream.feed('{"kind":"car').complete).toBe(false)
+    expect(stream.feed('d","title":"He').complete).toBe(false)
+    expect(stream.feed('llo"}').complete).toBe(true)
+  })
+
   it('reports changed=true on the first feed and on every meaningful edit', () => {
     const stream = new PartialSpecStream()
     const a = stream.feed('{"kind":"car')

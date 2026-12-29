@@ -3,7 +3,7 @@ import type { AnySpec, ComponentSpec } from './types'
 export type PartialParseResult = {
   /** The latest best-effort spec — `null` if not enough data has arrived to form anything. */
   spec: ComponentSpec | AnySpec | null
-  /** True once the input has been fully consumed and balances correctly. */
+  /** True when the input so far is one whole JSON value: nothing in it was cut off and nothing follows it. */
   complete: boolean
   /** True if the spec changed since the last feed. */
   changed: boolean
@@ -20,13 +20,20 @@ export type PartialParseResult = {
  * complete tree.
  */
 export function parsePartialJson(input: string): { value: unknown; complete: boolean } {
-  const state = { i: 0, src: input }
+  const state: State = { i: 0, src: input, cut: false }
   const value = parseValue(state)
   skipWs(state)
-  return { value, complete: state.i >= input.length && value !== undefined }
+  return { value, complete: !state.cut && state.i >= input.length && value !== undefined }
 }
 
-type State = { i: number; src: string }
+/** `cut` turns true when the input ends, or stops making sense, inside a value. */
+type State = { i: number; src: string; cut: boolean }
+
+/** Marks the input as cut off and passes the partial value through. */
+function cutOff<T>(s: State, partial: T): T {
+  s.cut = true
+  return partial
+}
 
 function skipWs(s: State): void {
   while (s.i < s.src.length) {
@@ -38,7 +45,7 @@ function skipWs(s: State): void {
 
 function parseValue(s: State): unknown {
   skipWs(s)
-  if (s.i >= s.src.length) return undefined
+  if (s.i >= s.src.length) return cutOff(s, undefined)
   const c = s.src[s.i]
   if (c === '"') return parseString(s)
   if (c === '{') return parseObject(s)
@@ -47,7 +54,7 @@ function parseValue(s: State): unknown {
   if (c === 't') return parseKeyword(s, 'true', true)
   if (c === 'f') return parseKeyword(s, 'false', false)
   if (c === 'n') return parseKeyword(s, 'null', null)
-  return undefined
+  return cutOff(s, undefined)
 }
 
 const ESCAPES: Record<string, string> = {
@@ -69,7 +76,7 @@ function parseString(s: State): string | undefined {
     const c = s.src[s.i]
     if (c === '\\') {
       s.i++
-      if (s.i >= s.src.length) return out
+      if (s.i >= s.src.length) return cutOff(s, out)
       const e = s.src[s.i]
       if (e === 'u') {
         if (s.i + 4 < s.src.length) {
@@ -79,7 +86,7 @@ function parseString(s: State): string | undefined {
           s.i += 5
           continue
         }
-        return out
+        return cutOff(s, out)
       }
       out += ESCAPES[e] ?? e
       s.i++
@@ -91,7 +98,7 @@ function parseString(s: State): string | undefined {
       s.i++
     }
   }
-  return out
+  return cutOff(s, out)
 }
 
 function parseNumber(s: State): number | undefined {
@@ -100,7 +107,7 @@ function parseNumber(s: State): number | undefined {
   while (s.i < s.src.length && /[0-9.eE+-]/.test(s.src[s.i])) s.i++
   const text = s.src.slice(start, s.i)
   const n = Number(text)
-  return Number.isFinite(n) ? n : undefined
+  return Number.isFinite(n) ? n : cutOff(s, undefined)
 }
 
 function parseKeyword<T>(s: State, name: string, value: T): T | undefined {
@@ -110,11 +117,8 @@ function parseKeyword<T>(s: State, name: string, value: T): T | undefined {
   }
   // tail-of-input prefix of the keyword (e.g. `tru` while `true` is mid-stream) — drop
   const remaining = s.src.slice(s.i)
-  if (name.startsWith(remaining)) {
-    s.i = s.src.length
-    return undefined
-  }
-  return undefined
+  if (name.startsWith(remaining)) s.i = s.src.length
+  return cutOff(s, undefined)
 }
 
 function parseObject(s: State): Record<string, unknown> {
@@ -123,22 +127,22 @@ function parseObject(s: State): Record<string, unknown> {
   const obj: Record<string, unknown> = {}
   while (s.i < s.src.length) {
     skipWs(s)
-    if (s.i >= s.src.length) return obj
+    if (s.i >= s.src.length) break
     if (s.src[s.i] === '}') {
       s.i++
       return obj
     }
-    if (s.src[s.i] !== '"') return obj
+    if (s.src[s.i] !== '"') break
     const key = parseString(s)
-    if (key === undefined) return obj
+    if (key === undefined) break
     skipWs(s)
-    if (s.src[s.i] !== ':') return obj
+    if (s.src[s.i] !== ':') break
     s.i++
     const before = s.i
     const val = parseValue(s)
     if (val === undefined) {
       s.i = before
-      return obj
+      break
     }
     obj[key] = val
     skipWs(s)
@@ -150,9 +154,10 @@ function parseObject(s: State): Record<string, unknown> {
       s.i++
       return obj
     }
-    return obj
+    break
   }
-  return obj
+  // Every way out of the loop but the closing brace leaves the object open.
+  return cutOff(s, obj)
 }
 
 function parseArray(s: State): unknown[] {
@@ -161,7 +166,7 @@ function parseArray(s: State): unknown[] {
   const arr: unknown[] = []
   while (s.i < s.src.length) {
     skipWs(s)
-    if (s.i >= s.src.length) return arr
+    if (s.i >= s.src.length) break
     if (s.src[s.i] === ']') {
       s.i++
       return arr
@@ -170,7 +175,7 @@ function parseArray(s: State): unknown[] {
     const val = parseValue(s)
     if (val === undefined) {
       s.i = before
-      return arr
+      break
     }
     arr.push(val)
     skipWs(s)
@@ -182,9 +187,10 @@ function parseArray(s: State): unknown[] {
       s.i++
       return arr
     }
-    return arr
+    break
   }
-  return arr
+  // Every way out of the loop but the closing bracket leaves the array open.
+  return cutOff(s, arr)
 }
 
 function isSpec(value: unknown): value is ComponentSpec | AnySpec {
