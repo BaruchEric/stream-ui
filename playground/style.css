@@ -390,6 +390,45 @@ body.resizing-col {
   padding: 0.25rem 0;
 }
 
+.chat-templates {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  flex: 0 0 auto;
+}
+
+.chat-templates:empty {
+  display: none;
+}
+
+.chat-templates-label {
+  font-size: 0.78rem;
+  opacity: 0.7;
+}
+
+.chat-templates select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.3rem 0.5rem;
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(127, 127, 127, 0.35);
+  border-radius: 0.35rem;
+  cursor: pointer;
+}
+
+.chat-templates select:hover {
+  border-color: rgba(100, 150, 255, 0.6);
+}
+
+.chat-templates select:focus-visible {
+  outline: 2px solid rgba(100, 150, 255, 0.7);
+  outline-offset: 1px;
+}
+
 .chat-suggestions {
   display: flex;
   flex-wrap: wrap;

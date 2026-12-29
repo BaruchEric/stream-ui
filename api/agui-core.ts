@@ -21,6 +21,7 @@ export const DEMO_PROMPTS: readonly string[] = [
   'show the counter',
   'chart my week',
   'chart my month',
+  'show a dashboard',
   'what time is it?',
 ]
 
@@ -131,6 +132,65 @@ const signupFormSpec = {
     },
   ],
 }
+
+// The dashboard kinds (kpi, metric, stat-grid, dashboard) and a markdown
+// block, with invented figures. A page has to import '../src/dashboard' to
+// register the kinds before this spec can render.
+const dashboardSpec = {
+  kind: 'dashboard',
+  title: 'Shop, last 7 days',
+  rows: [
+    {
+      columns: 3,
+      items: [
+        { kind: 'kpi', label: 'Orders', value: 182, delta: 12, deltaLabel: 'vs last week' },
+        // Fewer refunds is good news, so this one says which way is up.
+        {
+          kind: 'kpi',
+          label: 'Refunds',
+          value: 4,
+          delta: -2,
+          deltaLabel: 'vs last week',
+          trend: 'up',
+        },
+        { kind: 'kpi', label: 'Open tickets', value: 9, delta: 0, deltaLabel: 'no change' },
+      ],
+    },
+    {
+      title: 'Fulfilment',
+      columns: 2,
+      items: [
+        {
+          kind: 'metric',
+          label: 'Median ship time',
+          value: 1.4,
+          unit: 'days',
+          hint: 'Target is 2',
+        },
+        {
+          kind: 'stat-grid',
+          columns: 2,
+          items: [
+            { label: 'Packed', value: 176 },
+            { label: 'Shipped', value: 171 },
+            { label: 'Delivered', value: 158 },
+            { label: 'Returned', value: 3 },
+          ],
+        },
+      ],
+    },
+    {
+      title: 'Notes',
+      items: [
+        {
+          kind: 'markdown',
+          content:
+            '**Refunds fell by a third.** Two of the four were for the same late parcel.\n\n- Ship time is under target\n- Nine tickets are open, none older than a day',
+        },
+      ],
+    },
+  ],
+} as const
 
 // Thirty invented daily readings. That is more labels than a narrow plot can
 // print, so this chart shows the label axis thinning them and printing more
@@ -314,6 +374,12 @@ async function routeKeywords(
   if (prompt.includes('form') || prompt.includes('signup')) {
     await streamText(send, sleep, 'Here is a signup form with live validation:')
     await renderUi(send, sleep, signupFormSpec)
+    return null
+  }
+
+  if (prompt.includes('dashboard')) {
+    await streamText(send, sleep, 'Here is a dashboard for the shop:')
+    await renderUi(send, sleep, dashboardSpec)
     return null
   }
 

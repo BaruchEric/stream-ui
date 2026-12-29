@@ -7,6 +7,7 @@
 import '../src/design-tokens.css'
 import '../src/styles.css'
 import '../src/charts'
+import '../src/dashboard'
 import { DEMO_PROMPTS } from '../api/agui-core'
 import { createAguiAgent, EventType } from '../packages/agui/src/index'
 import { mountSuggestionChips } from './suggestions'

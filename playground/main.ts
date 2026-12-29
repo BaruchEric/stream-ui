@@ -106,6 +106,7 @@ const aiStream = document.getElementById('ai-stream') as HTMLElement
 const uiStage = document.getElementById('ui-stage') as HTMLElement
 const sendBtn = chatForm.querySelector('button[type="submit"]') as HTMLButtonElement
 const chatSuggestions = document.getElementById('chat-suggestions') as HTMLElement
+const chatTemplates = document.getElementById('chat-templates') as HTMLElement
 
 const SUGGESTED_PROMPTS: readonly string[] = [
   'palette',
@@ -116,16 +117,172 @@ const SUGGESTED_PROMPTS: readonly string[] = [
   'add a checkbox',
 ]
 
-mountSuggestionChips(
-  chatSuggestions,
-  SUGGESTED_PROMPTS,
-  (prompt) => {
-    if (chatInput.disabled) return
-    chatInput.value = prompt
-    chatForm.requestSubmit()
+// Extensive, multi-component prompt templates. Each template is intentionally
+// long-form and references several kinds at once so the agent has to compose
+// stack/row/grid/card containers, pick semantic variants from DESIGN.md, and
+// wire actions/validations correctly. These exercise far more of the
+// framework than the one-off SUGGESTED_PROMPTS shortcuts above.
+type PromptTemplate = { name: string; prompt: string }
+
+const EXTENSIVE_TEMPLATES: readonly PromptTemplate[] = [
+  {
+    name: 'SaaS landing page',
+    prompt: [
+      'Render a marketing landing page for a fictional SaaS product called',
+      '"Streamline" (a generative-UI platform). Include, in order:',
+      '1. A hero card with a level-1 heading "Stream UI, not strings", a',
+      '   one-sentence subhead paragraph, and a row of two buttons: a primary',
+      '   "Start free trial" (action: cta-trial) and a default "Read the docs"',
+      '   (action: cta-docs).',
+      '2. A divider.',
+      '3. A level-2 heading "Pricing".',
+      '4. A 3-column grid of pricing cards: Hobby ($0), Team ($29/mo), and',
+      '   Enterprise ("Contact us"). Each card has a title, a body listing',
+      '   3 bullets via a list child, and a button to pick that plan',
+      '   (actions: pick-hobby, pick-team, pick-enterprise — make Team primary).',
+      '5. A divider, then a level-3 heading "Trusted by teams" and a row of',
+      '   four success/default badges with company names.',
+      'Keep copy concise and real — no lorem ipsum.',
+    ].join(' '),
   },
-  'chat-suggestion',
-)
+  {
+    name: 'User signup flow',
+    prompt: [
+      'Render a user signup card. Inside it: a level-2 heading "Create your',
+      'account", a short paragraph explaining what they get, then a form with',
+      'submitLabel "Create account" and these fields:',
+      '  - full_name (text, required)',
+      '  - email (email format, required)',
+      '  - phone (phone format, required)',
+      '  - password (password type, required, minLength 8)',
+      '  - company_url (url format, optional)',
+      'After the form, append a checkbox named "agree_terms" labeled',
+      '"I agree to the Terms of Service and Privacy Policy" with action',
+      'toggle-terms. Use proper input formats so validation + masking works.',
+    ].join(' '),
+  },
+  {
+    name: 'Admin dashboard',
+    prompt: [
+      'Render an admin dashboard. Top: a row of four small stat cards (each',
+      'a card with a short title and a one-line body) showing Users (12,847),',
+      'MRR ($48,210), Active sessions (342), and Errors today (3 — use a',
+      'warning badge nearby). Below the stats, a level-3 heading "Recent',
+      'activity" and a table with headers ["Time", "User", "Action", "Status"]',
+      'and 5 example rows. Below that, a row with a primary button',
+      '"Export CSV" (action: export-csv) and a default button "Refresh"',
+      '(action: refresh-dashboard).',
+    ].join(' '),
+  },
+  {
+    name: 'Settings page',
+    prompt: [
+      'Render a settings page as a vertical stack with three sections, each',
+      'inside its own card:',
+      '1. "Profile" — a form with display_name (text), email (email format,',
+      '   required), and bio (textarea, 4 rows). Submit label: "Save profile".',
+      '2. "Notifications" — three checkboxes: notify_email, notify_push,',
+      '   notify_sms, each with a meaningful label and toggle action.',
+      '3. "Danger zone" — a paragraph warning, then a danger-variant button',
+      '   "Delete account" (action: delete-account).',
+      'Use the alert kind once at the top with variant info to explain that',
+      'changes save immediately.',
+    ].join(' '),
+  },
+  {
+    name: 'Onboarding wizard (step 1)',
+    prompt: [
+      'Render the first step of a 3-step onboarding wizard. Compose a card',
+      'containing: a progress component at value 33 with label "Step 1 of 3",',
+      'a level-2 heading "Tell us about yourself", a paragraph one-liner',
+      'explaining why we ask, and a form (submitLabel "Continue") with',
+      'fields full_name (text, required), role (select with options Engineer,',
+      'Designer, PM, Other), and team_size (select with options 1, 2-10,',
+      '11-50, 50+). After the form, a row containing a default "Skip for now"',
+      'button (action: wizard-skip) on the left and nothing else — the form',
+      'submit handles forward navigation.',
+    ].join(' '),
+  },
+  {
+    name: 'Article / blog post',
+    prompt: [
+      'Render a long-form article. In order: a level-1 heading "Why we built',
+      'stream-ui", a paragraph by-line ("By the team — 5 min read"), an',
+      'image (use a placeholder URL like https://placehold.co/800x300), then',
+      'three paragraphs of real prose describing the motivation. Insert a',
+      'level-2 heading "How it works" followed by two more paragraphs and a',
+      'code block (typescript) showing a tiny example: a render() call with',
+      'a card spec. End with a divider, a level-3 heading "Further reading",',
+      'and a list of three links (use the link kind individually inside a',
+      'stack, each with href and a label).',
+    ].join(' '),
+  },
+  {
+    name: 'Empty state with CTAs',
+    prompt: [
+      'The user just landed on an empty Projects page. Render an empty state:',
+      'a centered card containing a level-2 heading "No projects yet", a',
+      'paragraph explaining what projects are, an info alert with a tip about',
+      'starting from a template, and a row of two buttons — primary',
+      '"Create project" (action: create-project) and default "Import from Git"',
+      '(action: import-git). Below the card, a small list of three',
+      '"Recently viewed templates" so the user has a quick path forward.',
+    ].join(' '),
+  },
+  {
+    name: 'Data table with filters',
+    prompt: [
+      'Render an orders dashboard. Top: a row of three inputs as filters —',
+      'search (text input, label "Search orders", action filter-search),',
+      'status (select with options All, Pending, Shipped, Cancelled, action',
+      'filter-status), and date_from (input, type date, action filter-date).',
+      'Below the filters: a table with headers ["Order #", "Customer",',
+      '"Total", "Status", "Date"] and 6 realistic example rows. Below the',
+      'table: a row containing a default "Previous" button (action page-prev),',
+      'a paragraph "Page 1 of 4" centered, and a default "Next" button',
+      '(action page-next).',
+    ].join(' '),
+  },
+]
+
+function submitPrompt(text: string): void {
+  if (chatInput.disabled) return
+  chatInput.value = text
+  chatForm.requestSubmit()
+}
+
+function renderTemplates(): void {
+  const label = document.createElement('span')
+  label.className = 'chat-templates-label'
+  label.textContent = 'Templates'
+
+  const select = document.createElement('select')
+  select.setAttribute('aria-label', 'Pick an extensive prompt template')
+  const placeholder = document.createElement('option')
+  placeholder.value = ''
+  placeholder.textContent = 'Pick an extensive template…'
+  select.appendChild(placeholder)
+  for (let i = 0; i < EXTENSIVE_TEMPLATES.length; i++) {
+    const t = EXTENSIVE_TEMPLATES[i]
+    const opt = document.createElement('option')
+    opt.value = String(i)
+    opt.textContent = t.name
+    select.appendChild(opt)
+  }
+  select.addEventListener('change', () => {
+    const idx = Number.parseInt(select.value, 10)
+    if (!Number.isFinite(idx)) return
+    const tpl = EXTENSIVE_TEMPLATES[idx]
+    if (!tpl) return
+    select.value = ''
+    submitPrompt(tpl.prompt)
+  })
+
+  chatTemplates.replaceChildren(label, select)
+}
+
+mountSuggestionChips(chatSuggestions, SUGGESTED_PROMPTS, submitPrompt, 'chat-suggestion')
+renderTemplates()
 
 console.log(`[stream-ui] playground v${VERSION} ready`)
 
@@ -339,11 +496,43 @@ function appendLine(container: HTMLElement, className: string, text: string): vo
   container.scrollTop = container.scrollHeight
 }
 
+// Threshold above which a chat bubble is rendered clamped. Hand-tuned to a
+// length that comfortably fits in two lines at the panel's current font-size;
+// anything longer becomes expandable rather than dominating the chat-log.
+const CLAMP_AT_CHARS = 140
+
 function pushChat(who: 'human' | 'agent' | 'system', text: string): void {
-  appendLine(chatLog, `chat-msg chat-${who}`, text)
+  const el = document.createElement('div')
+  el.className = `chat-msg chat-${who}`
+  el.textContent = text
+  if (who !== 'system' && text.length > CLAMP_AT_CHARS) {
+    el.classList.add('clampable')
+    el.addEventListener('click', () => el.classList.toggle('expanded'))
+  }
+  chatLog.appendChild(el)
+  chatLog.scrollTop = chatLog.scrollHeight
 }
 
+// Streaming text-delta chunks accumulate into one growing div. Cleared on
+// the next non-thinking line or at the start of a fresh agent run.
+let currentThinkingLine: HTMLElement | null = null
+
 function pushAI(text: string, variant: 'thinking' | 'normal' | 'action' = 'normal'): void {
+  if (variant === 'thinking') {
+    if (currentThinkingLine) {
+      currentThinkingLine.textContent = (currentThinkingLine.textContent ?? '') + text
+      aiStream.scrollTop = aiStream.scrollHeight
+      return
+    }
+    const el = document.createElement('div')
+    el.className = 'ai-line thinking'
+    el.textContent = text
+    aiStream.appendChild(el)
+    aiStream.scrollTop = aiStream.scrollHeight
+    currentThinkingLine = el
+    return
+  }
+  currentThinkingLine = null
   appendLine(aiStream, `ai-line ${variant === 'normal' ? '' : variant}`.trim(), text)
 }
 
@@ -380,11 +569,23 @@ type AgentStreamEvent =
   | { type: 'render'; spec: ComponentSpec | AnySpec }
   | { type: 'append'; spec: ComponentSpec | AnySpec }
 
+// Set true when runAgent renders a placeholder spinner into uiStage. The
+// next render/append event must clear that placeholder before doing its own
+// work — render naturally replaces, but append would otherwise leave the
+// spinner sitting above the new content.
+let pendingPlaceholder = false
+
 function handleAgentEvent(event: AgentStreamEvent): void {
   if (event.type === 'thinking') {
     pushAI(event.text, 'thinking')
     addMessage({ role: 'assistant', kind: 'thinking', text: event.text })
-  } else if (event.type === 'render') {
+    return
+  }
+  if (pendingPlaceholder && event.type === 'append') {
+    uiStage.replaceChildren()
+  }
+  pendingPlaceholder = false
+  if (event.type === 'render') {
     pushAI(`→ render ${event.spec.kind}`)
     render(event.spec, uiStage, onAction)
     addMessage({ role: 'assistant', kind: 'render', spec: event.spec })
@@ -542,6 +743,18 @@ function extractAfter(prompt: string, keywords: string[]): string | null {
     }
   }
   return null
+}
+
+// Whole-word match. Avoids false positives like "platform" matching `form`.
+const keywordRegexCache = new Map<string, RegExp>()
+function matchesKeyword(text: string, keyword: string): boolean {
+  let re = keywordRegexCache.get(keyword)
+  if (!re) {
+    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    re = new RegExp(`\\b${escaped}\\b`, 'i')
+    keywordRegexCache.set(keyword, re)
+  }
+  return re.test(text)
 }
 
 // Table of keyword-triggered component demos. The mock agent scans the
@@ -918,7 +1131,7 @@ async function* mockAgent(prompt: string): AsyncGenerator<AgentStreamEvent> {
 
   // Scan routes in order; first keyword hit wins.
   for (const route of keywordRoutes) {
-    if (!route.keywords.some((k) => lower.includes(k))) continue
+    if (!route.keywords.some((k) => matchesKeyword(prompt, k))) continue
     const text =
       typeof route.thinking === 'function' ? route.thinking(prompt, lower) : route.thinking
     yield { type: 'thinking', text }
@@ -954,6 +1167,12 @@ async function pingServer(): Promise<boolean> {
 async function runAgent(): Promise<void> {
   chatInput.disabled = true
   sendBtn.disabled = true
+  // Reset thinking accumulator and show an immediate placeholder so the user
+  // sees something happen while the model warms up. The first render() event
+  // replaces these contents; the first append() clears via pendingPlaceholder.
+  currentThinkingLine = null
+  render({ kind: 'spinner', label: 'Generating UI…' }, uiStage, onAction)
+  pendingPlaceholder = true
   const runMock = async () => {
     const lastUser = [...messages].reverse().find((m) => m.role === 'user')
     const prompt = lastUser && lastUser.kind === 'prompt' ? lastUser.text : ''

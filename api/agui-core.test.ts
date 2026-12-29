@@ -99,6 +99,23 @@ describe('runMockAgent', () => {
     expect(DEMO_PROMPTS).toContain('chart my month')
   })
 
+  it('draws a dashboard with a markdown note for dashboard prompts', async () => {
+    const events = await collect({ messages: [user('show a dashboard')] })
+    const [call] = toolCallsOf(events)
+    expect(call.name).toBe('render_ui')
+    const spec = (
+      call.args as {
+        spec: { kind: string; rows: Array<{ items: Array<{ kind: string }> }> }
+      }
+    ).spec
+    expect(spec.kind).toBe('dashboard')
+    const kinds = spec.rows.flatMap((row) => row.items.map((item) => item.kind))
+    for (const kind of ['kpi', 'metric', 'stat-grid', 'markdown']) {
+      expect(kinds, kind).toContain(kind)
+    }
+    expect(DEMO_PROMPTS).toContain('show a dashboard')
+  })
+
   it('offers a chart prompt among the demo prompts', () => {
     expect(DEMO_PROMPTS.some((prompt) => prompt.includes('chart'))).toBe(true)
   })
