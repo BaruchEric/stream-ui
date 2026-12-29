@@ -243,12 +243,53 @@ describe('builtins — DOM output', () => {
     })
   })
 
+  // The default embeds the button LABEL in the action name, which a consumer
+  // dispatching on an exact action (e.g. a registered write handler) can never
+  // predict. An explicit `action` is how such a form reaches its handler.
+  it('form uses an explicit action over the submitLabel default', () => {
+    const onAction = vi.fn()
+    const form = builtins.form(
+      {
+        kind: 'form',
+        submitLabel: 'Save',
+        action: 'log-journal-moment',
+        fields: [{ name: 'content', label: 'Note', type: 'text' }],
+      },
+      onAction,
+    ) as HTMLFormElement
+    ;(form.querySelector('input[name="content"]') as HTMLInputElement).value = 'slept badly'
+    form.dispatchEvent(new Event('submit', { cancelable: true }))
+    expect(onAction).toHaveBeenCalledWith({
+      action: 'log-journal-moment',
+      payload: { content: 'slept badly' },
+    })
+  })
+
   it('button fires action on click', () => {
     const onAction = vi.fn()
     const el = builtins.button({ kind: 'button', label: 'Go', action: 'go' }, onAction)
     expect(el.tagName).toBe('BUTTON')
     el.dispatchEvent(new Event('click'))
     expect(onAction).toHaveBeenCalledWith({ action: 'go' })
+  })
+
+  it('button forwards spec.payload to onAction', () => {
+    const onAction = vi.fn()
+    const el = builtins.button(
+      { kind: 'button', label: 'X', action: 'a', payload: { id: 'ok' } } as Parameters<
+        typeof builtins.button
+      >[0],
+      onAction,
+    )
+    el.click()
+    expect(onAction).toHaveBeenCalledWith({ action: 'a', payload: { id: 'ok' } })
+  })
+
+  it('button omits payload from onAction when spec has none', () => {
+    const onAction = vi.fn()
+    const el = builtins.button({ kind: 'button', label: 'X', action: 'a' }, onAction)
+    el.click()
+    expect(onAction).toHaveBeenCalledWith({ action: 'a' })
   })
 
   it('link sanitizes href and marks external with target=_blank', () => {

@@ -1,5 +1,5 @@
 import { register } from './registry'
-import { CHART_SCHEMAS } from './schemas'
+import { CHART_SCHEMAS } from './spec-schemas'
 import type { AnySpec, Renderer } from './types'
 
 export type ChartDatum = { label: string; value: number; color?: string }

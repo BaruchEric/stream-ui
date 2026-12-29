@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stepCountIs, streamText, tool } from 'ai'
 import { z } from 'zod'
-import { CHART_SCHEMAS } from '../src/schemas'
+import { CHART_SCHEMAS } from '../src/spec-schemas'
 import { BUILTIN_KINDS } from '../src/types'
 
 // Vercel AI SDK's gateway provider reads AI_GATEWAY_API_KEY; accept the longer

@@ -1,3 +1,4 @@
+import { renderMarkdown } from './markdown'
 import { createElement } from './registry'
 import { isExternal, safeHref, safeImageSrc } from './safe-url'
 import type {
@@ -161,6 +162,8 @@ export const builtins: BuiltinRenderers = {
     if (spec.height) el.height = spec.height
     return el
   },
+
+  markdown: (spec) => renderMarkdown(spec.content),
 
   // ─── container & layout (recurse via registry) ──────────────────────
   card: (spec, onAction) => {
@@ -398,7 +401,10 @@ export const builtins: BuiltinRenderers = {
       const data = new FormData(el)
       const payload: Record<string, unknown> = {}
       for (const [k, v] of data.entries()) payload[k] = v
-      onAction?.({ action: `submit:${spec.submitLabel}`, payload })
+      // An explicit `action` is what a consumer dispatching on exact names
+      // (e.g. a registered write handler) can actually match. Without one the
+      // event name embeds the button label, which no such consumer can predict.
+      onAction?.({ action: spec.action ?? `submit:${spec.submitLabel}`, payload })
     })
     return el
   },
@@ -410,7 +416,14 @@ export const builtins: BuiltinRenderers = {
     const variant = spec.variant ?? 'default'
     el.className = `sui-button sui-button-${variant}`
     el.textContent = spec.label
-    el.addEventListener('click', () => onAction?.({ action: spec.action }))
+    el.addEventListener('click', () =>
+      onAction?.({
+        action: spec.action,
+        ...('payload' in spec && spec.payload
+          ? { payload: spec.payload as Record<string, unknown> }
+          : {}),
+      }),
+    )
     return el
   },
 

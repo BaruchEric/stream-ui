@@ -44,6 +44,7 @@ export type ComponentSpec =
   | { kind: 'code'; content: string; language?: string }
   | { kind: 'divider' }
   | { kind: 'image'; src: string; alt: string; width?: number; height?: number }
+  | { kind: 'markdown'; content: string }
   // container & layout
   | { kind: 'card'; title: string; body?: string; children?: ComponentSpec[] }
   | { kind: 'stack'; children: ComponentSpec[]; gap?: Gap }
@@ -88,7 +89,7 @@ export type ComponentSpec =
       action?: string
     }
   | { kind: 'checkbox'; name: string; label: string; checked?: boolean; action?: string }
-  | { kind: 'form'; submitLabel: string; fields: FormField[] }
+  | { kind: 'form'; submitLabel: string; fields: FormField[]; action?: string }
   // action
   | { kind: 'button'; label: string; action: string; variant?: ButtonVariant }
   | { kind: 'link'; label: string; href: string }
@@ -106,6 +107,7 @@ export const BUILTIN_KINDS = [
   'code',
   'divider',
   'image',
+  'markdown',
   'card',
   'stack',
   'row',
@@ -125,11 +127,6 @@ export const BUILTIN_KINDS = [
   'link',
 ] as const satisfies readonly ComponentKind[]
 
-// ─── permissive shape for custom kinds registered at runtime ────────────
-// Custom kinds use this shape — no compile-time discrimination, but
-// fully renderable. The agent treats every spec as JSON anyway.
-export type AnySpec = { kind: string; [key: string]: unknown }
-
 // ─── spec schema ────────────────────────────────────────────────────────
 // A plain JSON Schema object describing a kind's spec shape. Optional —
 // kinds registered with a schema become self-describing, which lets
@@ -137,6 +134,11 @@ export type AnySpec = { kind: string; [key: string]: unknown }
 // arrays reference '#/$defs/componentSpec'; whoever assembles the final
 // tool schema supplies that definition.
 export type SpecSchema = Record<string, unknown>
+
+// ─── permissive shape for custom kinds registered at runtime ────────────
+// Custom kinds use this shape — no compile-time discrimination, but
+// fully renderable. The agent treats every spec as JSON anyway.
+export type AnySpec = { kind: string; [key: string]: unknown }
 
 // ─── renderer signature ─────────────────────────────────────────────────
 // A renderer takes a spec and an optional action callback, returns a DOM
@@ -158,3 +160,4 @@ export type AgentEvent =
   | { type: 'render'; spec: ComponentSpec | AnySpec }
   | { type: 'append'; spec: ComponentSpec | AnySpec }
   | { type: 'done' }
+  | { type: 'error'; error: string }

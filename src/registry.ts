@@ -26,12 +26,12 @@ export function unregister(kind: string): boolean {
   return registry.delete(kind)
 }
 
-export function getSchema(kind: string): SpecSchema | undefined {
-  return schemas.get(kind)
-}
-
 export function getRenderer(kind: string): Renderer | undefined {
   return registry.get(kind)
+}
+
+export function getSchema(kind: string): SpecSchema | undefined {
+  return schemas.get(kind)
 }
 
 export function listKinds(): string[] {

@@ -4,7 +4,7 @@ import './index'
 // Importing charts registers the chart kinds the same way.
 import './charts'
 import { getSchema, register, unregister } from './registry'
-import { BUILTIN_SCHEMAS, CHART_SCHEMAS } from './schemas'
+import { BUILTIN_SCHEMAS, CHART_SCHEMAS } from './spec-schemas'
 import type { AnySpec, SpecSchema } from './types'
 import { BUILTIN_KINDS } from './types'
 

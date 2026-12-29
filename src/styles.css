@@ -839,3 +839,93 @@
   display: inline-block;
   vertical-align: middle;
 }
+
+/* ─── dashboard primitives ──────────────────────────────────────── */
+
+.sui-kpi,
+.sui-metric {
+  padding: 0.875rem 1rem;
+  border-radius: 0.625rem;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 8%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.sui-kpi-label,
+.sui-metric-label {
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, currentColor 65%, transparent);
+}
+
+.sui-kpi-value,
+.sui-metric-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.sui-kpi-delta {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.sui-kpi-delta-up {
+  color: var(--sui-colors-success, rgb(60, 160, 100));
+}
+
+.sui-kpi-delta-down {
+  color: var(--sui-colors-error, rgb(220, 90, 90));
+}
+
+.sui-kpi-delta-flat {
+  color: color-mix(in srgb, currentColor 60%, transparent);
+}
+
+.sui-metric-hint {
+  font-size: 0.8rem;
+  color: color-mix(in srgb, currentColor 60%, transparent);
+}
+
+.sui-stat-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sui-stat-grid-cell {
+  /* inherits .sui-kpi styling */
+}
+
+.sui-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.sui-dashboard-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.sui-dashboard-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sui-dashboard-row-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: color-mix(in srgb, currentColor 75%, transparent);
+}
+
+.sui-dashboard-grid {
+  display: grid;
+  gap: 0.75rem;
+}

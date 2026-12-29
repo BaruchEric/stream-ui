@@ -1,6 +1,6 @@
 {
   "name": "@baruch-eric/stream-ui",
-  "version": "0.9.0",
+  "version": "0.11.0",
   "description": "Flexible UI framework that streams UI to the user, guided by an AI agent",
   "type": "module",
   "main": "./dist/index.js",
@@ -10,11 +10,35 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./builders": {
+      "types": "./dist/builders.d.ts",
+      "import": "./dist/builders.js"
+    },
+    "./prompt": {
+      "types": "./dist/prompt.d.ts",
+      "import": "./dist/prompt.js"
+    },
+    "./streaming": {
+      "types": "./dist/streaming.d.ts",
+      "import": "./dist/streaming.js"
+    },
     "./charts": {
       "types": "./dist/charts.d.ts",
       "import": "./dist/charts.js"
     },
+    "./dashboard": {
+      "types": "./dist/dashboard.d.ts",
+      "import": "./dist/dashboard.js"
+    },
     "./styles.css": "./dist/styles.css"
+  },
+  "peerDependencies": {
+    "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
   },
   "repository": {
     "type": "git",
@@ -29,6 +53,7 @@
   },
   "files": [
     "dist",
+    "skills",
     "README.md",
     "LICENSE"
   ],
@@ -39,9 +64,9 @@
     "tokens": "bun run scripts/design-to-css.ts",
     "lint:design": "bun run scripts/lint-design.ts",
     "diff:design": "bunx @google/design.md@0.5.0 diff",
-    "build": "bun run tokens && tsup src/index.ts src/charts.ts --format esm --dts --clean && bun run scripts/build-styles.ts && bun run build:agui",
+    "build": "bun run tokens && tsup src/index.ts src/builders.ts src/prompt.ts src/streaming.ts src/charts.ts src/dashboard.ts --format esm --dts --clean && bun run scripts/build-styles.ts && bun run build:agui",
     "build:agui": "cd packages/agui && bun run build",
-    "dev": "bun run tokens && tsup src/index.ts src/charts.ts --format esm --dts --watch --onSuccess \"bun run scripts/build-styles.ts\"",
+    "dev": "bun run tokens && tsup src/index.ts src/builders.ts src/prompt.ts src/streaming.ts src/charts.ts src/dashboard.ts --format esm --dts --watch --onSuccess \"bun run scripts/build-styles.ts\"",
     "playground": "bun run tokens && vite",
     "playground:build": "vite build",
     "playground:server": "bun run --watch playground/server.ts",
@@ -64,6 +89,7 @@
   "author": "Eric Baruch",
   "license": "MIT",
   "devDependencies": {
+    "@ai-sdk/google": "^3.0.67",
     "@biomejs/biome": "^2.4.12",
     "@types/bun": "latest",
     "@vercel/node": "^5.7.13",

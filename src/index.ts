@@ -16,7 +16,7 @@
 
 import { builtins } from './components'
 import { createElement, register } from './registry'
-import { BUILTIN_SCHEMAS } from './schemas'
+import { BUILTIN_SCHEMAS } from './spec-schemas'
 import type { ActionHandler, AnySpec, ComponentSpec, Renderer } from './types'
 import { BUILTIN_KINDS } from './types'
 
@@ -26,7 +26,7 @@ for (const kind of BUILTIN_KINDS) {
   register(kind, builtins[kind] as Renderer, BUILTIN_SCHEMAS[kind])
 }
 
-export const VERSION = '0.9.0'
+export const VERSION = '0.11.0'
 
 // ─── re-exports ─────────────────────────────────────────────────────────
 export { builtins } from './components'
@@ -40,7 +40,7 @@ export {
   unregister,
 } from './registry'
 export { safeHref, safeImageSrc } from './safe-url'
-export { BUILTIN_SCHEMAS, CHART_SCHEMAS } from './schemas'
+export { BUILTIN_SCHEMAS, CHART_SCHEMAS, DASHBOARD_SCHEMAS } from './spec-schemas'
 export type {
   ActionEvent,
   ActionHandler,
