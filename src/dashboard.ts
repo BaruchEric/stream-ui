@@ -1,3 +1,4 @@
+import { listOf, recordsOf } from './lenient'
 import { createElement, register } from './registry'
 import { DASHBOARD_SCHEMAS } from './spec-schemas'
 import type { AnySpec, Renderer } from './types'
@@ -108,8 +109,9 @@ const renderMetric: Renderer<MetricSpec> = (spec) => {
 const renderStatGrid: Renderer<StatGridSpec> = (spec) => {
   const root = document.createElement('div')
   root.className = 'sui-stat-grid'
-  root.style.setProperty('--sui-grid-columns', String(columnLimit(spec.columns, spec.items.length)))
-  for (const item of spec.items) {
+  const items = recordsOf(spec.items)
+  root.style.setProperty('--sui-grid-columns', String(columnLimit(spec.columns, items.length)))
+  for (const item of items) {
     const cell = renderKpi({
       kind: 'kpi',
       label: item.label,
@@ -132,7 +134,7 @@ const renderDashboard: Renderer<DashboardSpec> = (spec, onAction) => {
     h.textContent = spec.title
     root.appendChild(h)
   }
-  for (const row of spec.rows) {
+  for (const row of recordsOf(spec.rows)) {
     const rowEl = document.createElement('div')
     rowEl.className = 'sui-dashboard-row'
     if (row.title) {
@@ -143,8 +145,9 @@ const renderDashboard: Renderer<DashboardSpec> = (spec, onAction) => {
     }
     const grid = document.createElement('div')
     grid.className = 'sui-dashboard-grid'
-    grid.style.setProperty('--sui-grid-columns', String(columnLimit(row.columns, row.items.length)))
-    for (const item of row.items) {
+    const items = listOf(row.items)
+    grid.style.setProperty('--sui-grid-columns', String(columnLimit(row.columns, items.length)))
+    for (const item of items) {
       grid.appendChild(createElement(item, onAction))
     }
     rowEl.appendChild(grid)

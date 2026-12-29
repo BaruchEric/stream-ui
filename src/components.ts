@@ -1,3 +1,4 @@
+import { listOf, recordsOf, textOf } from './lenient'
 import { renderMarkdown } from './markdown'
 import { createElement } from './registry'
 import { isExternal, safeHref, safeImageSrc } from './safe-url'
@@ -101,7 +102,7 @@ function appendChildren(
   children: readonly ComponentSpec[],
   onAction: ActionHandler | undefined,
 ): void {
-  for (const child of children) el.appendChild(createElement(child, onAction))
+  for (const child of listOf(children)) el.appendChild(createElement(child, onAction))
 }
 
 function bindInputAction(
@@ -163,7 +164,7 @@ export const builtins: BuiltinRenderers = {
     return el
   },
 
-  markdown: (spec) => renderMarkdown(spec.content),
+  markdown: (spec) => renderMarkdown(textOf(spec.content)),
 
   // ─── container & layout (recurse via registry) ──────────────────────
   card: (spec, onAction) => {
@@ -265,7 +266,7 @@ export const builtins: BuiltinRenderers = {
   list: (spec) => {
     const el = document.createElement(spec.ordered ? 'ol' : 'ul')
     el.className = 'sui-list'
-    for (const item of spec.items) {
+    for (const item of listOf(spec.items)) {
       const li = document.createElement('li')
       li.textContent = item
       el.appendChild(li)
@@ -278,7 +279,7 @@ export const builtins: BuiltinRenderers = {
     el.className = 'sui-table'
     const thead = document.createElement('thead')
     const headerRow = document.createElement('tr')
-    for (const h of spec.headers) {
+    for (const h of listOf(spec.headers)) {
       const th = document.createElement('th')
       th.textContent = h
       headerRow.appendChild(th)
@@ -286,9 +287,9 @@ export const builtins: BuiltinRenderers = {
     thead.appendChild(headerRow)
     el.appendChild(thead)
     const tbody = document.createElement('tbody')
-    for (const row of spec.rows) {
+    for (const row of listOf(spec.rows)) {
       const tr = document.createElement('tr')
-      for (const cell of row) {
+      for (const cell of listOf(row)) {
         const td = document.createElement('td')
         td.textContent = cell
         tr.appendChild(td)
@@ -333,7 +334,7 @@ export const builtins: BuiltinRenderers = {
     const sel = document.createElement('select')
     sel.className = 'sui-select'
     sel.name = spec.name
-    for (const opt of spec.options) {
+    for (const opt of recordsOf(spec.options)) {
       const o = document.createElement('option')
       o.value = opt.value
       o.textContent = opt.label
@@ -373,7 +374,8 @@ export const builtins: BuiltinRenderers = {
   form: (spec, onAction) => {
     const el = document.createElement('form')
     el.className = 'sui-form'
-    for (const field of spec.fields) {
+    const fields = recordsOf(spec.fields)
+    for (const field of fields) {
       el.appendChild(builtins.input({ kind: 'input', ...field }, onAction))
     }
     const submit = document.createElement('button')
@@ -384,7 +386,7 @@ export const builtins: BuiltinRenderers = {
     el.addEventListener('submit', (e) => {
       e.preventDefault()
       let firstInvalid: HTMLInputElement | null = null
-      for (const field of spec.fields) {
+      for (const field of fields) {
         const input = el.querySelector(
           `input[name="${CSS.escape(field.name)}"]`,
         ) as HTMLInputElement | null

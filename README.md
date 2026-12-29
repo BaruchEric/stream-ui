@@ -227,7 +227,7 @@ for await (const chunk of textChunks) {
 }
 ```
 
-The parser keeps a string that is still growing, so a half-typed title shows as it arrives, and it drops a key whose value has not started. `feed()` also returns `complete`, which is true only once the text so far is one whole JSON value, so a loop can stop on it.
+The parser keeps a string that is still growing, so a half-typed title shows as it arrives, and it drops a key whose value has not started. `feed()` also returns `complete`, which is true only once the text so far is one whole JSON value, so a loop can stop on it. Every renderer draws a spec whose fields have not all arrived: a dashboard shows its title before its rows, and a table its headers before its cells. A child whose `kind` is still being written shows as the unknown-kind node until the rest of the name arrives.
 
 ### Spec builders
 

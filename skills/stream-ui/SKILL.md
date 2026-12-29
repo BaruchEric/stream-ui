@@ -195,7 +195,10 @@ for await (const chunk of textChunks) {
 
 The parser keeps partial string content (so a half-typed title shows
 as it grows) and drops half-formed key/value pairs to avoid rendering
-broken state.
+broken state. `complete` turns true only once the text is one whole
+JSON value. The built-in renderers draw a spec with fields missing. A
+renderer you register must do the same if you stream to it: read list
+fields as `Array.isArray(x) ? x : []` before looping.
 
 ## CLI workflow
 

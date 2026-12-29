@@ -47,11 +47,14 @@ export function hasKind(kind: string): boolean {
 // renderer. Returns a fallback DOM node if the kind is unknown — never
 // throws (an agent generating unknown specs shouldn't crash the page).
 export function createElement(spec: AnySpec, onAction?: ActionHandler): HTMLElement {
-  const renderer = registry.get(spec.kind)
+  // An agent can put anything where a spec belongs, a null or a number
+  // included, so read the kind without trusting the type.
+  const kind: unknown = typeof spec === 'object' && spec !== null ? spec.kind : undefined
+  const renderer = typeof kind === 'string' ? registry.get(kind) : undefined
   if (!renderer) {
     const el = document.createElement('div')
     el.className = 'sui-unknown'
-    el.textContent = `[unknown component kind: ${spec.kind}]`
+    el.textContent = `[unknown component kind: ${String(kind)}]`
     el.setAttribute('role', 'status')
     return el
   }
