@@ -13,6 +13,17 @@ colors:
   link-hover: "#1F5FB5"
   on-primary: "#FFFFFF"
   on-error: "#FFFFFF"
+  dark:
+    primary: "#7BB0F0"
+    primary-hover: "#92BFF5"
+    neutral: "#A8A8A8"
+    success: "#66C67A"
+    warning: "#E8BA5A"
+    error: "#EB7A7A"
+    link: "#8FB4FF"
+    link-hover: "#B0C8FF"
+    on-primary: "#0B1116"
+    on-error: "#0B1116"
 typography:
   h1:
     fontFamily: inherit
@@ -47,13 +58,18 @@ spacing:
   md: 0.75rem
   lg: 1.5rem
 motion:
-  duration:
-    fast: 120ms
-    base: 200ms
-    slow: 320ms
-  easing:
-    standard: "cubic-bezier(0.2, 0, 0, 1)"
-    emphasized: "cubic-bezier(0.3, 0, 0, 1)"
+  fast:
+    duration: 120ms
+    timingFunction: "cubic-bezier(0.2, 0, 0, 1)"
+  base:
+    duration: 200ms
+    timingFunction: "cubic-bezier(0.2, 0, 0, 1)"
+  slow:
+    duration: 320ms
+    timingFunction: "cubic-bezier(0.2, 0, 0, 1)"
+  emphasized:
+    duration: 320ms
+    timingFunction: "cubic-bezier(0.3, 0, 0, 1)"
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
@@ -86,19 +102,6 @@ voice:
   emoji: sparingly
   errorTone: matter-of-fact
   ctaStyle: short-verb
-variants:
-  dark:
-    colors:
-      primary: "#7BB0F0"
-      primary-hover: "#92BFF5"
-      neutral: "#A8A8A8"
-      success: "#66C67A"
-      warning: "#E8BA5A"
-      error: "#EB7A7A"
-      link: "#8FB4FF"
-      link-hover: "#B0C8FF"
-      on-primary: "#0B1116"
-      on-error: "#0B1116"
 ---
 
 ## Overview
@@ -117,6 +120,11 @@ by hex. The palette is deliberately small so component variants map cleanly.
 - **success / warning / error** — status communication in alerts and badges.
 - **neutral** — borders, dividers, table stripes. The raw CSS currently applies
   neutral via low-alpha grey so it adapts to both light and dark backgrounds.
+
+The `dark` group holds the dark value of each color above it. `bun run tokens`
+writes those values under the same variable names, in a `.sui-theme-dark` class
+and in a `prefers-color-scheme: dark` rule, so a component never names a dark
+token.
 
 ## Typography
 
@@ -140,16 +148,19 @@ inputs), and `pill` (badges, progress bars).
 Stream-UI renders the majority of its UI at agent-cadence — values change in
 bursts, not continuously — so transitions should feel reactive, not decorative.
 
-- **duration.fast (120ms)** — local hover/focus shifts; color/background tweens.
-- **duration.base (200ms)** — progress bar fills, state changes on a single
-  component (e.g. button press).
-- **duration.slow (320ms)** — structural changes (layout reflow, dialog
-  enter/exit). Avoid beyond this; the agent's own streaming already provides
-  the perceived motion.
+Each motion token pairs a duration with the curve it runs on.
 
-Use `easing.standard` for general acceleration; `emphasized` for first-time
-reveals (enter animations). No bounce, no overshoot — streaming UI should feel
-precise, not playful.
+- **fast (120ms).** Local hover and focus shifts, color and background tweens.
+- **base (200ms).** Progress bar fills, and a state change on one component
+  such as a button press.
+- **slow (320ms).** Structural changes such as layout reflow and a dialog
+  closing. Go no slower. The agent's own streaming already supplies the
+  motion a reader sees.
+- **emphasized (320ms).** First-time reveals, such as a dialog entering. It
+  runs on a curve that starts faster than the standard one the other three
+  share.
+
+No bounce, no overshoot — streaming UI should feel precise, not playful.
 
 ## Voice
 

@@ -3,24 +3,26 @@
  * Runs @google/design.md lint on DESIGN.md, prints a readable summary,
  * and exits non-zero when errors OR warnings are present.
  *
- * Since the DESIGN.md baseline is currently at 0/0, any new warning is a
- * regression — unused tokens, failing WCAG contrast, etc. Block those at
- * PR time instead of letting them accumulate. If a warning becomes
- * intentional (rare), fix the root cause or relax this script.
+ * The baseline is no errors and no warnings, so any new warning is a
+ * regression: an unused token, failing WCAG contrast and so on. One kind is
+ * set aside, the unused-token warning on a dark value whose light token is in
+ * use (see design-lint-filter.ts). If another warning becomes intentional,
+ * fix the root cause or relax this script.
  */
 import { spawnSync } from 'node:child_process'
+import { type Finding, withoutThemeOrphans } from './design-lint-filter'
+import { readTokens } from './design-to-css'
 
-type Finding = { severity: 'error' | 'warning' | 'info'; path?: string; message: string }
 type Report = {
   findings: Finding[]
   summary: { errors: number; warnings: number; infos: number }
 }
 
-// Pinned on purpose. With @latest, linter 0.3.0 and later (a motion schema, a
-// check on the variants key) turned the 0/0 baseline into six warnings and
-// failed CI on a commit that never touched DESIGN.md. Move the pin and
+// Pinned on purpose. With @latest, a linter release that added a motion schema
+// and a check on unknown token maps turned a clean DESIGN.md into six warnings
+// and failed CI on a commit that never touched the file. Move the pin and
 // DESIGN.md together.
-const DESIGN_MD_CLI = '@google/design.md@0.2.0'
+const DESIGN_MD_CLI = '@google/design.md@0.5.0'
 
 const r = spawnSync('bunx', [DESIGN_MD_CLI, 'lint', '--format=json', 'DESIGN.md'], {
   encoding: 'utf8',
@@ -78,7 +80,7 @@ try {
   process.exit(2)
 }
 
-const { findings, summary } = report
+const { kept: findings, setAside } = withoutThemeOrphans(report.findings, readTokens())
 const byKind = { error: [] as Finding[], warning: [] as Finding[], info: [] as Finding[] }
 for (const f of findings) byKind[f.severity]?.push(f)
 
@@ -87,14 +89,17 @@ const fmt = (f: Finding) => `  [${f.severity}]${f.path ? ` ${f.path}` : ''} — 
 if (byKind.error.length) console.log(`Errors:\n${byKind.error.map(fmt).join('\n')}`)
 if (byKind.warning.length) console.log(`Warnings:\n${byKind.warning.map(fmt).join('\n')}`)
 if (byKind.info.length) console.log(`Info:\n${byKind.info.map(fmt).join('\n')}`)
-
-console.log(
-  `\nSummary: ${summary.errors} error(s), ${summary.warnings} warning(s), ${summary.infos} info.`,
-)
-
-if (summary.errors > 0 || summary.warnings > 0) {
-  console.error(
-    `\n[lint:design] ${summary.errors} error(s) + ${summary.warnings} warning(s) — failing build.`,
+if (setAside.length) {
+  console.log(
+    `Set aside: ${setAside.length} unused-token warning(s) on theme values whose base token is in use.`,
   )
+}
+
+const errors = byKind.error.length
+const warnings = byKind.warning.length
+console.log(`\nSummary: ${errors} error(s), ${warnings} warning(s), ${byKind.info.length} info.`)
+
+if (errors > 0 || warnings > 0) {
+  console.error(`\n[lint:design] ${errors} error(s) + ${warnings} warning(s) — failing build.`)
   process.exit(1)
 }

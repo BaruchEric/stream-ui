@@ -225,8 +225,8 @@
   height: 100%;
   background: var(--sui-colors-primary, rgb(100, 150, 255));
   border-radius: 999px;
-  transition: width var(--sui-motion-duration-base, 200ms)
-    var(--sui-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+  transition: width var(--sui-motion-base-duration, 200ms)
+    var(--sui-motion-base-timing-function, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .sui-progress-label {
@@ -332,12 +332,12 @@
   cursor: pointer;
   align-self: flex-start;
   transition:
-    background-color var(--sui-motion-duration-fast, 120ms)
-    var(--sui-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
-    border-color var(--sui-motion-duration-fast, 120ms)
-    var(--sui-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1)),
-    color var(--sui-motion-duration-fast, 120ms)
-    var(--sui-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+    background-color var(--sui-motion-fast-duration, 120ms)
+    var(--sui-motion-fast-timing-function, cubic-bezier(0.2, 0, 0, 1)),
+    border-color var(--sui-motion-fast-duration, 120ms)
+    var(--sui-motion-fast-timing-function, cubic-bezier(0.2, 0, 0, 1)),
+    color var(--sui-motion-fast-duration, 120ms)
+    var(--sui-motion-fast-timing-function, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .sui-button:hover,
@@ -376,8 +376,8 @@
   color: var(--sui-colors-link, rgb(100, 150, 255));
   text-decoration: underline;
   text-underline-offset: 0.15em;
-  transition: color var(--sui-motion-duration-fast, 120ms)
-    var(--sui-motion-easing-standard, cubic-bezier(0.2, 0, 0, 1));
+  transition: color var(--sui-motion-fast-duration, 120ms)
+    var(--sui-motion-fast-timing-function, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .sui-link:hover {
@@ -824,8 +824,8 @@
   .sui-line-chart .sui-chart-hit::before,
   .sui-area-chart .sui-chart-hit::before {
     transition:
-      opacity var(--sui-motion-duration-fast, 120ms) var(--sui-motion-easing-standard, ease),
-      transform var(--sui-motion-duration-fast, 120ms) var(--sui-motion-easing-standard, ease);
+      opacity var(--sui-motion-fast-duration, 120ms) var(--sui-motion-fast-timing-function, ease),
+      transform var(--sui-motion-fast-duration, 120ms) var(--sui-motion-fast-timing-function, ease);
   }
 }
 

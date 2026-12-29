@@ -3,10 +3,11 @@
  * Reads DESIGN.md front matter and emits src/design-tokens.css.
  * Run via `bun run tokens`. Also invoked by `build` and `playground`.
  *
- * Supports a `variants.<name>.<group>` section for theme variants. `dark` is
+ * A sub-map named `dark` under a token category holds the dark value of each
+ * token of the same name, the way the DESIGN.md format groups theme modes
+ * (`colors.dark.primary` is the dark `colors.primary`). Those values are
  * emitted as both `@media (prefers-color-scheme: dark)` and an opt-in
- * `.sui-theme-<name>` class; any other variant name is emitted only as the
- * class, for explicit theme switching.
+ * `.sui-theme-dark` class, never as tokens of their own.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -37,14 +38,28 @@ function normalizeValue(value: string): string {
 }
 
 // Top-level DESIGN.md keys that are NOT CSS-emitted token groups:
-//   - variants: handled separately below (per-theme blocks)
 //   - voice: text-authoring guidance for agents, not design tokens
+//   - omitted: the sections the file leaves out on purpose
 //   - metadata: string scalars at the top level
-const NON_TOKEN_KEYS = new Set(['variants', 'voice', 'version', 'name', 'description'])
+const NON_TOKEN_KEYS = new Set(['voice', 'omitted', 'version', 'name', 'description'])
 
-function collectVars(source: Record<string, unknown>): string[] {
+// Theme modes. A sub-map with one of these names, directly under a token
+// category, overrides the tokens beside it when that theme is on.
+export const THEME_GROUPS = ['dark']
+
+type TokenMap = Record<string, unknown>
+
+function isMap(value: unknown): value is TokenMap {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+/**
+ * The CSS variables for the base theme, or for one theme mode when `theme` is
+ * given. A theme's variables carry the same names as the base ones.
+ */
+function collectVars(source: TokenMap, theme?: string): string[] {
   const out: string[] = []
-  function emit(obj: Record<string, unknown>, prefix: string): void {
+  function emit(obj: TokenMap, prefix: string, skip: readonly string[] = []): void {
     for (const [rawKey, rawVal] of Object.entries(obj)) {
       const key = kebab(rawKey)
       const varName = `--sui-${prefix}-${key}`
@@ -52,27 +67,31 @@ function collectVars(source: Record<string, unknown>): string[] {
         out.push(`${varName}: ${normalizeValue(resolveRef(rawVal))};`)
       } else if (typeof rawVal === 'number') {
         out.push(`${varName}: ${rawVal};`)
-      } else if (rawVal && typeof rawVal === 'object' && !Array.isArray(rawVal)) {
-        emit(rawVal as Record<string, unknown>, `${prefix}-${key}`)
+      } else if (isMap(rawVal) && !skip.includes(rawKey)) {
+        emit(rawVal, `${prefix}-${key}`)
       }
     }
   }
   for (const [group, section] of Object.entries(source)) {
-    if (NON_TOKEN_KEYS.has(group)) continue
-    if (section && typeof section === 'object' && !Array.isArray(section)) {
-      emit(section as Record<string, unknown>, kebab(group))
-    }
+    if (NON_TOKEN_KEYS.has(group) || !isMap(section)) continue
+    if (!theme) emit(section, kebab(group), THEME_GROUPS)
+    else if (isMap(section[theme])) emit(section[theme], kebab(group))
   }
   return out
 }
 
-export function generate(): string {
+/** The YAML front matter of DESIGN.md. */
+export function readTokens(): TokenMap {
   const file = readFileSync(SRC, 'utf8')
   const match = file.match(/^---\r?\n([\s\S]*?)\r?\n---/)
   if (!match) {
     throw new Error('[design-to-css] DESIGN.md: missing YAML front matter')
   }
-  const tokens = parseYaml(match[1]) as Record<string, unknown>
+  return parseYaml(match[1]) as TokenMap
+}
+
+export function generate(): string {
+  const tokens = readTokens()
 
   const lines: string[] = [
     '/* AUTO-GENERATED from DESIGN.md — do not edit by hand.',
@@ -80,24 +99,19 @@ export function generate(): string {
   ]
   lines.push(':root {', ...collectVars(tokens).map((v) => `  ${v}`), '}')
 
-  const variants = tokens.variants
-  if (variants && typeof variants === 'object') {
-    for (const [name, payload] of Object.entries(variants as Record<string, unknown>)) {
-      if (!payload || typeof payload !== 'object') continue
-      const variantVars = collectVars(payload as Record<string, unknown>)
-      if (variantVars.length === 0) continue
-      const className = `.sui-theme-${kebab(name)}`
-      lines.push('', `${className} {`, ...variantVars.map((v) => `  ${v}`), '}')
-      if (name === 'dark') {
-        lines.push(
-          '',
-          '@media (prefers-color-scheme: dark) {',
-          '  :root:not(.sui-theme-light) {',
-          ...variantVars.map((v) => `    ${v}`),
-          '  }',
-          '}',
-        )
-      }
+  for (const theme of THEME_GROUPS) {
+    const themeVars = collectVars(tokens, theme)
+    if (themeVars.length === 0) continue
+    lines.push('', `.sui-theme-${theme} {`, ...themeVars.map((v) => `  ${v}`), '}')
+    if (theme === 'dark') {
+      lines.push(
+        '',
+        '@media (prefers-color-scheme: dark) {',
+        '  :root:not(.sui-theme-light) {',
+        ...themeVars.map((v) => `    ${v}`),
+        '  }',
+        '}',
+      )
     }
   }
 

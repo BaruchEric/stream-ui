@@ -26,7 +26,7 @@ Gate order before declaring work done: typecheck → lint → test → build. CI
 - **TDD is the workflow here**: write the failing test first, watch it fail, then implement. Tests live next to sources (`*.test.ts`), vitest + happy-dom, no mocks unless unavoidable.
 - Pure functions over classes; the registry is the only global state in the core.
 - Conventional-commit messages; no backticks inside commit messages.
-- `DESIGN.md` is the **design-token theme file** (YAML consumed by `bun run tokens` → `src/design-tokens.css`, and injected into the LLM system prompt) — not an architecture doc.
+- `DESIGN.md` is the **design-token theme file** (YAML consumed by `bun run tokens` → `src/design-tokens.css`, and injected into the LLM system prompt) — not an architecture doc. It follows the `@google/design.md` format: a motion token is `{ duration, timingFunction }` (`--sui-motion-fast-duration`), and the `dark` group under `colors` holds dark values that `bun run tokens` writes over the light variable names. `bun run lint:design` runs the linter at the version pinned in `scripts/lint-design.ts` and fails on any warning, except the unused-token warning on a dark value whose light token is in use (`scripts/design-lint-filter.ts`). Move the pin and `DESIGN.md` together.
 
 ## Architecture
 

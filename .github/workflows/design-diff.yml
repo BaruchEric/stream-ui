@@ -32,7 +32,7 @@ jobs:
       - name: Run design.md diff
         id: diff
         run: |
-          bunx @google/design.md@latest diff /tmp/DESIGN.base.md DESIGN.md --format=json > /tmp/diff.json || true
+          bunx @google/design.md@0.5.0 diff /tmp/DESIGN.base.md DESIGN.md --format=json > /tmp/diff.json || true
           echo 'report<<__END__' >> "$GITHUB_OUTPUT"
           cat /tmp/diff.json >> "$GITHUB_OUTPUT"
           echo '__END__' >> "$GITHUB_OUTPUT"
