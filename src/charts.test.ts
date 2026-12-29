@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import './charts'
 import { axisScale } from './charts'
@@ -13,6 +14,13 @@ const SYSTOLIC = [
 
 const texts = (el: Element, selector: string) =>
   Array.from(el.querySelectorAll(selector)).map((n) => n.textContent)
+
+/** The rows of axis labels a chart carries: one for a narrow plot, then one for each wider plot that has room for more. */
+const labelRows = (el: Element) =>
+  Array.from(el.querySelectorAll<HTMLElement>('.sui-chart-xticks')).map((row) => ({
+    classes: row.className,
+    labels: texts(row, '.sui-chart-xtick'),
+  }))
 
 const linePoints = (el: Element) =>
   (el.querySelector('polyline')?.getAttribute('points') ?? '')
@@ -159,10 +167,64 @@ describe('line chart', () => {
       value: 120 + i,
     }))
     const el = createElement({ kind: 'line-chart', data })
-    const shown = texts(el, '.sui-chart-xtick')
-    expect(shown.length).toBeLessThanOrEqual(6)
-    expect(shown.length).toBeGreaterThanOrEqual(4)
-    expect(shown.at(-1)).toBe('12/27')
+    const [narrow, ...wider] = labelRows(el)
+    expect(narrow.labels.length).toBeLessThanOrEqual(6)
+    expect(narrow.labels.length).toBeGreaterThanOrEqual(4)
+    expect(narrow.labels.at(-1)).toBe('12/27')
+    expect(wider.length).toBeGreaterThan(0)
+    for (const row of wider) expect(row.labels.at(-1)).toBe('12/27')
+  })
+
+  it('prints every label on a wide plot that a narrow one has to thin', () => {
+    const data = Array.from({ length: 6 }, (_, i) => ({ label: `Week ${i + 1}`, value: 178 + i }))
+    const rows = labelRows(createElement({ kind: 'line-chart', data }))
+    expect(rows).toEqual([
+      {
+        classes: 'sui-chart-xticks sui-chart-xticks--until-420',
+        labels: ['Week 2', 'Week 4', 'Week 6'],
+      },
+      {
+        classes: 'sui-chart-xticks sui-chart-xticks--wide sui-chart-xticks--from-420',
+        labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6'],
+      },
+    ])
+  })
+
+  it('keeps one row of labels when a narrow plot already shows them all', () => {
+    const rows = labelRows(createElement({ kind: 'line-chart', data: SYSTOLIC }))
+    expect(rows.map((row) => row.classes)).toEqual(['sui-chart-xticks'])
+  })
+
+  it('adds no row for a width at which the labels would not change', () => {
+    // Twelve characters a label: three fit a narrow plot and four fit the next
+    // width, and nine points thin to every third either way.
+    const data = Array.from({ length: 9 }, (_, i) => ({ label: `Mon 12/${i + 14}/26`, value: i }))
+    const rows = labelRows(createElement({ kind: 'line-chart', data }))
+    expect(rows.map((row) => row.classes)).toEqual([
+      'sui-chart-xticks sui-chart-xticks--until-600',
+      'sui-chart-xticks sui-chart-xticks--wide sui-chart-xticks--from-600 sui-chart-xticks--until-840',
+      'sui-chart-xticks sui-chart-xticks--wide sui-chart-xticks--from-840',
+    ])
+    expect(rows.map((row) => row.labels.length)).toEqual([3, 5, 9])
+  })
+
+  it('has a container rule in the stylesheet for every width it plans labels for', () => {
+    const data = Array.from({ length: 60 }, (_, i) => ({ label: 'A', value: i }))
+    const widths = labelRows(createElement({ kind: 'line-chart', data })).flatMap((row) =>
+      Array.from(row.classes.matchAll(/--from-(\d+)/g), (m) => m[1]),
+    )
+    expect(widths).toEqual(['420', '600', '840'])
+    const css = readFileSync(`${import.meta.dirname}/styles.css`, 'utf8')
+    const inCss = Array.from(css.matchAll(/\.sui-chart-xticks--from-(\d+)/g), (m) => m[1])
+    expect(inCss).toEqual(widths)
+    for (const width of widths) {
+      const rule = new RegExp(
+        `@container \\(min-width: ${width}px\\) \\{\\s*` +
+          `\\.sui-chart-xticks--until-${width} \\{\\s*display: none;\\s*\\}\\s*` +
+          `\\.sui-chart-xticks--from-${width} \\{\\s*display: block;\\s*\\}\\s*\\}`,
+      )
+      expect(css).toMatch(rule)
+    }
   })
 
   it('carries a hover readout for every point', () => {
@@ -264,9 +326,8 @@ describe('bar chart', () => {
 
   it('pins an outer label to the edge of the plot when it stands for several points', () => {
     const data = Array.from({ length: 14 }, (_, i) => ({ label: `12/${i + 14}`, value: i + 1 }))
-    const ticks = Array.from(
-      createElement({ kind: 'bar-chart', data }).querySelectorAll<HTMLElement>('.sui-chart-xtick'),
-    )
+    const narrow = createElement({ kind: 'bar-chart', data }).querySelector('.sui-chart-xticks')
+    const ticks = Array.from(narrow?.querySelectorAll<HTMLElement>('.sui-chart-xtick') ?? [])
     expect(ticks.at(-1)?.classList.contains('sui-chart-xtick--end')).toBe(true)
     expect(ticks.at(-1)?.style.left).toBe('')
   })

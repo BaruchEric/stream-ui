@@ -20,6 +20,7 @@ export const DEMO_PROMPTS: readonly string[] = [
   'interrupt delete my reports',
   'show the counter',
   'chart my week',
+  'chart my month',
   'what time is it?',
 ]
 
@@ -127,6 +128,28 @@ const signupFormSpec = {
         { name: 'email', label: 'Email', type: 'email', format: 'email' },
         { name: 'phone', label: 'Phone', type: 'tel', format: 'phone' },
       ],
+    },
+  ],
+}
+
+// Thirty invented daily readings. That is more labels than a narrow plot can
+// print, so this chart shows the label axis thinning them and printing more
+// as the plot widens.
+const monthChartSpec = {
+  kind: 'stack',
+  gap: 'md',
+  children: [
+    { kind: 'heading', level: 3, content: 'Your month' },
+    {
+      kind: 'line-chart',
+      title: 'Resting heart rate, last 30 days (bpm)',
+      data: Array.from({ length: 30 }, (_, i) => {
+        const day = new Date(2026, 10, 28 + i)
+        return {
+          label: `${day.getMonth() + 1}/${day.getDate()}`,
+          value: 58 + ((i * 7) % 5) + (i % 6 === 0 ? 1 : 0),
+        }
+      }),
     },
   ],
 }
@@ -291,6 +314,12 @@ async function routeKeywords(
   if (prompt.includes('form') || prompt.includes('signup')) {
     await streamText(send, sleep, 'Here is a signup form with live validation:')
     await renderUi(send, sleep, signupFormSpec)
+    return null
+  }
+
+  if (prompt.includes('month')) {
+    await streamText(send, sleep, 'Here is your month, one reading a day:')
+    await renderUi(send, sleep, monthChartSpec)
     return null
   }
 

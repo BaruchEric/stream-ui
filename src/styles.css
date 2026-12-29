@@ -660,11 +660,54 @@
   }
 }
 
+/* The label axis is as wide as the plot, and it is a size container so that
+   the rows of labels inside it can ask how wide that is. A chart carries one
+   row planned for a narrow plot and one more for each wider plot that has room
+   for more labels. The widths below are the ones charts.ts plans for. */
 .sui-chart-xaxis {
   grid-column: 2;
   grid-row: 2;
-  position: relative;
   height: 1.2em;
+  container-type: inline-size;
+}
+
+.sui-chart-xticks {
+  position: relative;
+  height: 100%;
+}
+
+.sui-chart-xticks--wide {
+  display: none;
+}
+
+@container (min-width: 420px) {
+  .sui-chart-xticks--until-420 {
+    display: none;
+  }
+
+  .sui-chart-xticks--from-420 {
+    display: block;
+  }
+}
+
+@container (min-width: 600px) {
+  .sui-chart-xticks--until-600 {
+    display: none;
+  }
+
+  .sui-chart-xticks--from-600 {
+    display: block;
+  }
+}
+
+@container (min-width: 840px) {
+  .sui-chart-xticks--until-840 {
+    display: none;
+  }
+
+  .sui-chart-xticks--from-840 {
+    display: block;
+  }
 }
 
 .sui-chart-xtick {

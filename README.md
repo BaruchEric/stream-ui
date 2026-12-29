@@ -79,6 +79,7 @@ render({
 Every chart takes `data: { label, value, color? }[]` (a sparkline takes `number[]`) and labels itself:
 
 - `bar-chart`, `line-chart` and `area-chart` draw a value axis with round ticks, the point labels, a hover readout and a visually hidden table of the same numbers. Bars are measured from zero. A line or an area fits its scale to the data, so 58 to 62 fills the plot. It starts at zero only when the smallest value is within 40% of the largest.
+- The label axis prints as many point labels as fit, and always the newest. A chart carries one row of labels planned for a 280px plot and one more for each of 420, 600 and 840px that has room for more. A container query on the axis shows the row that fits, so a wide chart is not thinned like a phone-sized one.
 - `pie-chart` draws a legend with each slice's value and share.
 - `sparkline` runs from its lowest value to its highest and has no axis.
 - A point with no numeric `value` is left out. A chart with no points left says "No data to chart".
@@ -240,7 +241,7 @@ Try: `palette` (renders one of every kind), `make a button`, `alert error`, `sho
 
 ### AG-UI demo
 
-With the playground server running (`bun run playground:full`, no API key needed for this part), open http://localhost:5173/agui.html — a mock keyword-routed agent speaking real AG-UI events over SSE drives the adapter end-to-end. Try `build a signup form` (generative UI), `delete my reports` (human-in-the-loop confirm), `interrupt delete my reports` (first-class interrupt + resume), `show the counter` (shared state), `chart my week` (charts), `what time is it?` (frontend tool).
+With the playground server running (`bun run playground:full`, no API key needed for this part), open http://localhost:5173/agui.html — a mock keyword-routed agent speaking real AG-UI events over SSE drives the adapter end-to-end. Try `build a signup form` (generative UI), `delete my reports` (human-in-the-loop confirm), `interrupt delete my reports` (first-class interrupt + resume), `show the counter` (shared state), `chart my week` and `chart my month` (charts; the month has more labels than a narrow plot can print, so it shows the label axis thinning them), `what time is it?` (frontend tool).
 
 ### Real LLM mode
 

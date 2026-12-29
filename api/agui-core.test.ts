@@ -87,6 +87,18 @@ describe('runMockAgent', () => {
     }
   })
 
+  it('draws a month of daily points for month prompts', async () => {
+    const events = await collect({ messages: [user('chart my month')] })
+    const [call] = toolCallsOf(events)
+    expect(call.name).toBe('render_ui')
+    const charts = (
+      call.args as { spec: { children: Array<{ kind: string; data?: unknown[] }> } }
+    ).spec.children.filter((child) => child.kind === 'line-chart')
+    expect(charts).toHaveLength(1)
+    expect(charts[0].data).toHaveLength(30)
+    expect(DEMO_PROMPTS).toContain('chart my month')
+  })
+
   it('offers a chart prompt among the demo prompts', () => {
     expect(DEMO_PROMPTS.some((prompt) => prompt.includes('chart'))).toBe(true)
   })

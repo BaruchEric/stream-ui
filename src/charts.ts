@@ -222,26 +222,50 @@ function drawablePoints(data: ChartDatum[] | undefined): Point[] {
   return points
 }
 
-/** A plot this narrow (CSS px) is what the label axis is planned for: a phone in portrait. */
-const NARROW_PLOT_PX = 280
+/**
+ * Plot widths (CSS px) the label axis is planned for. The first is a phone in
+ * portrait and is what a chart shows by default. Each of the others has an
+ * @container rule in styles.css under the same number, and a test holds the
+ * two lists together.
+ */
+const LABEL_PLOT_WIDTHS = [280, 420, 600, 840]
+/** The most labels the narrowest plot prints. Wider plots get more in proportion. */
+const NARROW_LABEL_LIMIT = 8
 /** Rough width of one character of an axis label, and the gap between two labels. */
 const LABEL_CHAR_PX = 6.5
 const LABEL_GAP_PX = 14
 
 /**
- * Which labels the category axis prints when it cannot hold them all. It keeps
- * an even cadence counted back from the last point, because on a series over
+ * How many points one printed label stands for on a plot of the given width.
+ * The cadence is counted back from the last point, because on a series over
  * time the newest label is the one a reader looks for.
  */
-function labelPlan(labels: string[]): { shown: number[]; every: number } {
-  const count = labels.length
+function labelCadence(labels: string[], plotPx: number): number {
   const longest = labels.reduce((most, label) => Math.max(most, label.length), 1)
-  const fits = Math.floor(NARROW_PLOT_PX / (longest * LABEL_CHAR_PX + LABEL_GAP_PX))
-  const room = Math.min(8, Math.max(2, fits))
-  const every = count <= room ? 1 : Math.ceil(count / room)
-  const shown: number[] = []
-  for (let i = count - 1; i >= 0; i -= every) shown.unshift(i)
-  return { shown, every }
+  const fits = Math.floor(plotPx / (longest * LABEL_CHAR_PX + LABEL_GAP_PX))
+  const limit = Math.round((NARROW_LABEL_LIMIT * plotPx) / LABEL_PLOT_WIDTHS[0])
+  const room = Math.min(limit, Math.max(2, fits))
+  return labels.length <= room ? 1 : Math.ceil(labels.length / room)
+}
+
+type LabelRow = { from: number; until?: number; every: number }
+
+/**
+ * The rows of labels a chart carries. A renderer cannot see how wide its plot
+ * will be, so it prints one row for the narrowest plot and another for each
+ * wider plot that has room for more labels, and the stylesheet shows the row
+ * that fits. A row runs from its own width up to the next row's.
+ */
+function labelRows(labels: string[]): LabelRow[] {
+  const rows: LabelRow[] = []
+  for (const width of LABEL_PLOT_WIDTHS) {
+    const every = labelCadence(labels, width)
+    const last = rows.at(-1)
+    if (last?.every === every) continue
+    if (last) last.until = width
+    rows.push({ from: width, every })
+  }
+  return rows
 }
 
 function positive(value: number | undefined, fallback: number): number {
@@ -412,23 +436,32 @@ function renderCartesian(spec: CartesianSpec, classes: string, mark: Mark): HTML
 
   const labelAxis = html('div', 'sui-chart-xaxis')
   labelAxis.setAttribute('aria-hidden', 'true')
-  const { shown, every } = labelPlan(points.map((p) => p.label))
-  // A label may be as wide as the bands it stands for. Past that it is cut with an ellipsis.
-  const widest = band * every
-  for (const i of shown) {
-    const label = points[i].label
-    const tick = html('span', 'sui-chart-xtick', label)
-    tick.title = label
-    tick.style.maxWidth = `${num(widest)}%`
-    // The slack is for float error: three bands of 33.33 must not count as past the edge.
-    if (center(i) - widest / 2 < -0.01) {
-      tick.classList.add('sui-chart-xtick--start')
-    } else if (center(i) + widest / 2 > 100.01) {
-      tick.classList.add('sui-chart-xtick--end')
-    } else {
-      tick.style.left = `${num(center(i))}%`
+  const narrowest = LABEL_PLOT_WIDTHS[0]
+  for (const { from, until, every } of labelRows(points.map((p) => p.label))) {
+    const row = html('div', 'sui-chart-xticks')
+    if (from > narrowest)
+      row.classList.add('sui-chart-xticks--wide', `sui-chart-xticks--from-${from}`)
+    if (until) row.classList.add(`sui-chart-xticks--until-${until}`)
+    // A label may be as wide as the bands it stands for. Past that it is cut with an ellipsis.
+    const widest = band * every
+    const ticks: HTMLElement[] = []
+    for (let i = points.length - 1; i >= 0; i -= every) {
+      const label = points[i].label
+      const tick = html('span', 'sui-chart-xtick', label)
+      tick.title = label
+      tick.style.maxWidth = `${num(widest)}%`
+      // The slack is for float error: three bands of 33.33 must not count as past the edge.
+      if (center(i) - widest / 2 < -0.01) {
+        tick.classList.add('sui-chart-xtick--start')
+      } else if (center(i) + widest / 2 > 100.01) {
+        tick.classList.add('sui-chart-xtick--end')
+      } else {
+        tick.style.left = `${num(center(i))}%`
+      }
+      ticks.unshift(tick)
     }
-    labelAxis.appendChild(tick)
+    row.append(...ticks)
+    labelAxis.appendChild(row)
   }
 
   body.append(valueAxis, plot, labelAxis)
