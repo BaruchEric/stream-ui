@@ -26,7 +26,7 @@ for (const kind of BUILTIN_KINDS) {
   register(kind, builtins[kind] as Renderer, BUILTIN_SCHEMAS[kind])
 }
 
-export const VERSION = '0.8.0'
+export const VERSION = '0.9.0'
 
 // ─── re-exports ─────────────────────────────────────────────────────────
 export { builtins } from './components'
