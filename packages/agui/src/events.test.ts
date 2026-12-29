@@ -155,6 +155,76 @@ describe('render tool routing', () => {
   })
 })
 
+describe('tool calls that arrive mid-message or malformed', () => {
+  it('keeps streamed text on screen after a render_ui replaces the container', () => {
+    const { container, feed } = setup()
+    feed([
+      e(EventType.TEXT_MESSAGE_START, { messageId: 'm1', role: 'assistant' }),
+      e(EventType.TEXT_MESSAGE_CONTENT, { messageId: 'm1', delta: 'Here ' }),
+      e(EventType.TOOL_CALL_START, { toolCallId: 't1', toolCallName: 'render_ui' }),
+      e(EventType.TOOL_CALL_ARGS, {
+        toolCallId: 't1',
+        delta: '{"spec":{"kind":"alert","content":"hi"}}',
+      }),
+      e(EventType.TOOL_CALL_END, { toolCallId: 't1' }),
+      e(EventType.TEXT_MESSAGE_CONTENT, { messageId: 'm1', delta: 'it is' }),
+    ])
+    const paragraphs = container.querySelectorAll('p')
+    expect(paragraphs).toHaveLength(1)
+    expect(paragraphs[0].textContent).toBe('Here it is')
+    expect(container.textContent).toContain('hi')
+  })
+
+  it('records a tool call with malformed args in the transcript, with empty args', () => {
+    const onAssistantToolCallMessage = vi.fn()
+    const onUnhandledToolCall = vi.fn()
+    const { feed, warn } = setup({ onAssistantToolCallMessage, onUnhandledToolCall })
+    feed([
+      e(EventType.TOOL_CALL_START, { toolCallId: 't1', toolCallName: 'play_sound' }),
+      e(EventType.TOOL_CALL_ARGS, { toolCallId: 't1', delta: '{"volume":' }),
+      e(EventType.TOOL_CALL_END, { toolCallId: 't1' }),
+    ])
+    expect(warn).toHaveBeenCalled()
+    expect(onAssistantToolCallMessage).toHaveBeenCalledWith({
+      id: 't1',
+      role: 'assistant',
+      toolCalls: [
+        { id: 't1', type: 'function', function: { name: 'play_sound', arguments: '{}' } },
+      ],
+    })
+    expect(onUnhandledToolCall).toHaveBeenCalledWith('play_sound', {}, 't1')
+  })
+
+  it('files a tool call under the message it belongs to', () => {
+    const onAssistantToolCallMessage = vi.fn()
+    const { feed } = setup({ onAssistantToolCallMessage })
+    feed([
+      e(EventType.TOOL_CALL_START, {
+        toolCallId: 't1',
+        toolCallName: 'play_sound',
+        parentMessageId: 'm7',
+      }),
+      e(EventType.TOOL_CALL_END, { toolCallId: 't1' }),
+    ])
+    expect(onAssistantToolCallMessage).toHaveBeenCalledWith(expect.objectContaining({ id: 'm7' }))
+  })
+
+  it('files a chunked tool call under the message it belongs to', () => {
+    const onAssistantToolCallMessage = vi.fn()
+    const { feed } = setup({ onAssistantToolCallMessage })
+    feed([
+      e(EventType.TOOL_CALL_CHUNK, {
+        toolCallId: 't1',
+        toolCallName: 'play_sound',
+        parentMessageId: 'm7',
+        delta: '{}',
+      }),
+      e(EventType.RUN_FINISHED, { threadId: 't', runId: 'r' }),
+    ])
+    expect(onAssistantToolCallMessage).toHaveBeenCalledWith(expect.objectContaining({ id: 'm7' }))
+  })
+})
+
 describe('MESSAGES_SNAPSHOT', () => {
   const snapshot = e(EventType.MESSAGES_SNAPSHOT, {
     messages: [

@@ -124,6 +124,14 @@ export function createDispatcher(options: DispatcherOptions) {
     }
     entry.content += delta
     if (!entry.el) return
+    // An interleaved render_ui (routeToolCall→render→container.replaceChildren)
+    // detaches the cached paragraph; appending to that orphan would silently
+    // drop later deltas. If the node is no longer in the container, re-attach a
+    // fresh paragraph carrying the full content so streamed text still shows.
+    if (!options.container.contains(entry.el)) {
+      entry.el = appendParagraph(entry.content)
+      return
+    }
     // One TEXT_MESSAGE_CONTENT event per token: when the paragraph renderer
     // is the builtin (a <p> whose textContent is the content), append the
     // delta in place — O(1) per token instead of an O(n) re-render. A custom
@@ -163,17 +171,24 @@ export function createDispatcher(options: DispatcherOptions) {
     seenToolCalls.add(toolCallId)
     const rawArgs = entry.args === '' ? '{}' : entry.args
     let args: unknown
+    let safeArgs = rawArgs
     try {
       args = JSON.parse(rawArgs)
     } catch {
+      // Don't drop the call: malformed args would otherwise lose the whole
+      // turn from history (the entry is already deleted + seen-marked above).
+      // Fall back to empty args so the assistant tool-call message is still
+      // recorded and routeToolCall still runs (the render/append path treats a
+      // missing spec as warn-and-skip).
       warn(`[stream-ui-agui] malformed args for tool call ${toolCallId} (${entry.name})`)
-      return
+      args = {}
+      safeArgs = '{}'
     }
     options.onAssistantToolCallMessage?.({
       id: entry.parentMessageId ?? toolCallId,
       role: 'assistant',
       toolCalls: [
-        { id: toolCallId, type: 'function', function: { name: entry.name, arguments: rawArgs } },
+        { id: toolCallId, type: 'function', function: { name: entry.name, arguments: safeArgs } },
       ],
     })
     routeToolCall(entry.name, args, toolCallId)
@@ -255,6 +270,7 @@ export function createDispatcher(options: DispatcherOptions) {
         toolCalls.set(event.toolCallId as string, {
           name: event.toolCallName as string,
           args: '',
+          parentMessageId: event.parentMessageId as string | undefined,
         })
         break
       case EventType.TOOL_CALL_ARGS: {
@@ -277,7 +293,11 @@ export function createDispatcher(options: DispatcherOptions) {
         }
         if (toolCallId !== openChunkToolId) {
           closeOpenChunks()
-          toolCalls.set(toolCallId, { name: (event.toolCallName as string) ?? '', args: '' })
+          toolCalls.set(toolCallId, {
+            name: (event.toolCallName as string) ?? '',
+            args: '',
+            parentMessageId: event.parentMessageId as string | undefined,
+          })
           openChunkToolId = toolCallId
         }
         if (typeof event.delta === 'string') {
