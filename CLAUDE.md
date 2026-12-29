@@ -71,6 +71,7 @@ Don't "simplify" this without re-testing all four consumers (tsc, vitest, vite d
 
 ## Environment / gotchas
 
+- The vite proxy key for the mock agent is `'/agui/'` with the trailing slash. A bare `'/agui'` is a prefix match and sends the `/agui.html` page to the API server, which answers 404.
 - The playground server walks parent dirs loading `.env` files (e.g. `~/Arik/dev/.env`). The AI SDK gateway reads `AI_GATEWAY_API_KEY`; `VERCEL_AI_GATEWAY_API_KEY` is aliased by `applyGatewayKeyAlias()` — it must be re-applied **after** env loading (module-load ordering bug happened once already).
 - The AG-UI protocol is pre-1.0 and moving (SDK 0.0.57, 33 event types, TypeScript SDK lives at `sdks/typescript/packages/*` in their repo). Unknown event types are deliberately warn-and-skip at both transport and dispatcher level.
 - Playground themes (settings ⚙️, localStorage) override design tokens — the Heritage theme paints `primary` red; don't mistake it for a variant bug.

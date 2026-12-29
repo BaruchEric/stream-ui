@@ -14,7 +14,9 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': { target: playgroundServer, changeOrigin: true },
-      '/agui': { target: playgroundServer, changeOrigin: true },
+      // The trailing slash matters: a bare '/agui' is a prefix match, so it
+      // would send the /agui.html page to the API server, which answers 404.
+      '/agui/': { target: playgroundServer, changeOrigin: true },
     },
   },
   build: {
