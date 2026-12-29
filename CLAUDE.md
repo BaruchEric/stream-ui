@@ -73,7 +73,7 @@ Don't "simplify" this without re-testing all four consumers (tsc, vitest, vite d
 
 The ripe app vendors a copy of this package (`packages/stream-ui` in that repo, version 0.11.0). Since 2026-12-29 `src/` and `packages/agui/src/` are the same in both, so a change to either goes into both until ripe installs the package from npm.
 
-`@baruch-eric/stream-ui` is **not yet published to npm**; the adapter's peer dep is temporarily `peerDependenciesMeta.optional: true` so installs don't 404 — remove that flag when the core is published.
+`@baruch-eric/stream-ui` is **not yet published to npm**; the adapter's peer dep is temporarily `peerDependenciesMeta.optional: true` so installs don't 404 — remove that flag when the core is published. Publishing needs the npm user `baruch-eric`, who owns the `@baruch-eric` scope, signed in with two-factor authentication on. On 2026-12-29 the registry answered 403 to a login that had no two-factor set up.
 
 ## Environment / gotchas
 
