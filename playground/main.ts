@@ -1,5 +1,6 @@
 import '../src/design-tokens.css'
 import '../src/styles.css'
+import '../src/charts'
 import {
   type ActionEvent,
   type ActionHandler,

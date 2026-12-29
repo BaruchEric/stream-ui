@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stepCountIs, streamText, tool } from 'ai'
 import { z } from 'zod'
+import { CHART_SCHEMAS } from '../src/schemas'
 import { BUILTIN_KINDS } from '../src/types'
 
 // Vercel AI SDK's gateway provider reads AI_GATEWAY_API_KEY; accept the longer
@@ -85,6 +86,11 @@ Each spec is a JSON object: { kind, ...fields }.
 Built-in kinds available:
 ${BUILTIN_KINDS.map((k) => `  - ${k}`).join('\n')}
 
+Chart kinds available:
+${Object.keys(CHART_SCHEMAS)
+  .map((k) => `  - ${k}`)
+  .join('\n')}
+
 Common spec shapes (partial reference):
   { kind: 'text', content: string }
   { kind: 'heading', level: 1|2|3|4|5|6, content: string }
@@ -106,6 +112,9 @@ Common spec shapes (partial reference):
   ] }
   { kind: 'list', items: string[], ordered?: boolean }
   { kind: 'table', headers: string[], rows: string[][] }
+  { kind: 'bar-chart'|'line-chart'|'area-chart'|'pie-chart', title?: string,
+    data: { label: string, value: number }[] }
+  { kind: 'sparkline', data: number[] }
 
 Input formats bundle validation + display masking:
   - 'email' → validates email address
@@ -129,7 +138,14 @@ Guidelines:
 7. If the latest user message is "[form submit: <name>] key="value" ...", the user
    submitted form <name>. Acknowledge or advance — e.g. render_ui a success card.
 8. If the latest user message is "[button clicked: <action>]", the user clicked a
-   button with that action. Continue the flow accordingly.${
+   button with that action. Continue the flow accordingly.
+9. Charts label themselves. bar-chart, line-chart and area-chart draw a value
+   axis, the point labels and a hover readout, and a pie-chart draws a legend
+   with each slice and its share, so do not repeat a chart's points in a table.
+   line-chart and area-chart fit the vertical scale to the data, which suits
+   values in a narrow band; a bar-chart starts at zero.
+   Put the unit in the chart title ("Weight (kg)"), keep point labels short
+   ("Mon", "12/14"), and leave out width and height.${
      DESIGN_GUIDE
        ? `
 

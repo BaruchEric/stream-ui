@@ -54,7 +54,42 @@ render(spec, stage, (event: ActionEvent) => {
 
 **Action** — `button` (default / primary / danger) · `link`
 
+**Charts** (opt-in, see [Charts](#charts)) — `bar-chart` · `line-chart` · `area-chart` · `pie-chart` · `sparkline`
+
 Inputs and actions fire `ActionEvent { action, payload? }` through the optional handler — feed those back into your agent loop to close the human ↔ AI ↔ UI loop.
+
+### Charts
+
+Charts live behind their own entry point so the core stays small. Import it once and the five kinds register themselves, schemas included:
+
+```ts
+import '@baruch-eric/stream-ui/charts'
+
+render({
+  kind: 'line-chart',
+  title: 'Resting heart rate (bpm)',
+  data: [
+    { label: 'Mon', value: 61 },
+    { label: 'Tue', value: 59 },
+    { label: 'Wed', value: 62 },
+  ],
+}, root)
+```
+
+Every chart takes `data: { label, value, color? }[]` (a sparkline takes `number[]`) and labels itself:
+
+- `bar-chart`, `line-chart` and `area-chart` draw a value axis with round ticks, the point labels, a hover readout and a visually hidden table of the same numbers. Bars are measured from zero. A line or an area fits its scale to the data, so 58 to 62 fills the plot. It starts at zero only when the smallest value is within 40% of the largest.
+- `pie-chart` draws a legend with each slice's value and share.
+- `sparkline` runs from its lowest value to its highest and has no axis.
+- A point with no numeric `value` is left out. A chart with no points left says "No data to chart".
+
+A chart fills the width of its container. In a `row`, a chart, or a card or stack that holds one, takes a share of the row from 15rem and wraps below that. `width` and `height` set the shape of the plot (320 by 180 unless given), not its size in pixels, and the plot stays between 7.5rem and 16rem tall. Three CSS variables theme the charts:
+
+| Variable | Colors | Falls back to |
+|---|---|---|
+| `--sui-chart-color` | the line, the area and the hover dot | `--sui-colors-primary` |
+| `--sui-chart-surface` | the readout, and the ring around a dot or a slice | system `Canvas` |
+| `--sui-chart-on-surface` | text in the readout | system `CanvasText` |
 
 ### Composition
 
@@ -205,7 +240,7 @@ Try: `palette` (renders one of every kind), `make a button`, `alert error`, `sho
 
 ### AG-UI demo
 
-With the playground server running (`bun run playground:full`, no API key needed for this part), open http://localhost:5173/agui.html — a mock keyword-routed agent speaking real AG-UI events over SSE drives the adapter end-to-end. Try `build a signup form` (generative UI), `delete my reports` (human-in-the-loop confirm), `interrupt delete my reports` (first-class interrupt + resume), `show the counter` (shared state), `what time is it?` (frontend tool).
+With the playground server running (`bun run playground:full`, no API key needed for this part), open http://localhost:5173/agui.html — a mock keyword-routed agent speaking real AG-UI events over SSE drives the adapter end-to-end. Try `build a signup form` (generative UI), `delete my reports` (human-in-the-loop confirm), `interrupt delete my reports` (first-class interrupt + resume), `show the counter` (shared state), `chart my week` (charts), `what time is it?` (frontend tool).
 
 ### Real LLM mode
 

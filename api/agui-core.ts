@@ -19,6 +19,7 @@ export const DEMO_PROMPTS: readonly string[] = [
   'delete my reports',
   'interrupt delete my reports',
   'show the counter',
+  'chart my week',
   'what time is it?',
 ]
 
@@ -125,6 +126,57 @@ const signupFormSpec = {
         },
         { name: 'email', label: 'Email', type: 'email', format: 'email' },
         { name: 'phone', label: 'Phone', type: 'tel', format: 'phone' },
+      ],
+    },
+  ],
+}
+
+// Charts need `import '@baruch-eric/stream-ui/charts'` on the page that
+// renders them. The line fits its scale to the data, the bars start at zero.
+const weekChartsSpec = {
+  kind: 'stack',
+  gap: 'md',
+  children: [
+    { kind: 'heading', level: 3, content: 'Your week' },
+    {
+      kind: 'line-chart',
+      title: 'Resting heart rate (bpm)',
+      data: [
+        { label: 'Mon', value: 61 },
+        { label: 'Tue', value: 59 },
+        { label: 'Wed', value: 62 },
+        { label: 'Thu', value: 60 },
+        { label: 'Fri', value: 58 },
+        { label: 'Sat', value: 60 },
+        { label: 'Sun', value: 59 },
+      ],
+    },
+    {
+      kind: 'row',
+      gap: 'md',
+      children: [
+        {
+          kind: 'bar-chart',
+          title: 'Steps',
+          data: [
+            { label: 'Mon', value: 8200 },
+            { label: 'Tue', value: 6400 },
+            { label: 'Wed', value: 9100 },
+            { label: 'Thu', value: 7300 },
+            { label: 'Fri', value: 5200 },
+            { label: 'Sat', value: 11800 },
+            { label: 'Sun', value: 9600 },
+          ],
+        },
+        {
+          kind: 'pie-chart',
+          title: 'Active time (hours)',
+          data: [
+            { label: 'Walking', value: 5.5 },
+            { label: 'Cycling', value: 3 },
+            { label: 'Strength', value: 2 },
+          ],
+        },
       ],
     },
   ],
@@ -239,6 +291,12 @@ async function routeKeywords(
   if (prompt.includes('form') || prompt.includes('signup')) {
     await streamText(send, sleep, 'Here is a signup form with live validation:')
     await renderUi(send, sleep, signupFormSpec)
+    return null
+  }
+
+  if (prompt.includes('chart') || prompt.includes('trend')) {
+    await streamText(send, sleep, 'Here is your week in three charts:')
+    await renderUi(send, sleep, weekChartsSpec)
     return null
   }
 

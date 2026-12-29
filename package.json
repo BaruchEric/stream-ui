@@ -10,6 +10,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./charts": {
+      "types": "./dist/charts.d.ts",
+      "import": "./dist/charts.js"
+    },
     "./styles.css": "./dist/styles.css"
   },
   "repository": {
@@ -35,9 +39,9 @@
     "tokens": "bun run scripts/design-to-css.ts",
     "lint:design": "bun run scripts/lint-design.ts",
     "diff:design": "bunx @google/design.md@latest diff",
-    "build": "bun run tokens && tsup src/index.ts --format esm --dts --clean && bun run scripts/build-styles.ts && bun run build:agui",
+    "build": "bun run tokens && tsup src/index.ts src/charts.ts --format esm --dts --clean && bun run scripts/build-styles.ts && bun run build:agui",
     "build:agui": "cd packages/agui && bun run build",
-    "dev": "bun run tokens && tsup src/index.ts --format esm --dts --watch --onSuccess \"bun run scripts/build-styles.ts\"",
+    "dev": "bun run tokens && tsup src/index.ts src/charts.ts --format esm --dts --watch --onSuccess \"bun run scripts/build-styles.ts\"",
     "playground": "bun run tokens && vite",
     "playground:build": "vite build",
     "playground:server": "bun run --watch playground/server.ts",

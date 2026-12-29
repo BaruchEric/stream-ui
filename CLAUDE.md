@@ -35,9 +35,10 @@ Three layers, one direction of data flow: agents emit `ComponentSpec` JSON → r
 ### Core renderer — `src/` (`@baruch-eric/stream-ui`, zero runtime deps)
 
 - `types.ts` — the `ComponentSpec` discriminated union (~23 kinds) + `BUILTIN_KINDS` runtime list.
-- `schemas.ts` — hand-authored plain-JSON-Schema per builtin kind. **Must stay in sync with `types.ts`** — adapters derive the agent-facing tool schema from these. Child-spec arrays reference `#/$defs/componentSpec`; the tool-schema assembler supplies that def.
+- `schemas.ts` — hand-authored plain-JSON-Schema per builtin kind (`BUILTIN_SCHEMAS`) and per chart kind (`CHART_SCHEMAS`). **Must stay in sync with `types.ts` and the spec types in `charts.ts`** — adapters derive the agent-facing tool schema from these. Child-spec arrays reference `#/$defs/componentSpec`; the tool-schema assembler supplies that def.
 - `registry.ts` — `register(kind, renderer, schema?)` / `getSchema` / `listKinds`; `createElement` never throws (unknown kinds render a fallback node).
 - `components.ts` — every builtin is a pure `(spec, onAction?) => HTMLElement`, callable without the registry.
+- `charts.ts` — `bar-chart`, `line-chart`, `area-chart`, `pie-chart` and `sparkline`, behind the `./charts` subpath export. Importing it registers the five kinds with their schemas; `index.ts` does not import it. Inside this repo import it as `../src/charts`, because the `@baruch-eric/stream-ui` alias covers the bare package name only. Text, bars and dots are HTML placed by percentage and only the line and gridlines are SVG, so a chart can stretch without distorting its type.
 - `index.ts` — auto-registers builtins on import; `render()` (replaces + preserves focus/selection), `append()`, `clear()`.
 
 ### AG-UI adapter — `packages/agui/` (`@baruch-eric/stream-ui-agui`)

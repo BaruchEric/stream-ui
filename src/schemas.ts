@@ -49,7 +49,7 @@ const fieldProps = {
 } as const
 
 function spec(
-  kind: ComponentKind,
+  kind: string,
   properties: Record<string, unknown>,
   required: string[] = [],
 ): SpecSchema {
@@ -205,4 +205,47 @@ export const BUILTIN_SCHEMAS: Record<ComponentKind, SpecSchema> = {
     ['label', 'action'],
   ),
   link: spec('link', { label: { type: 'string' }, href: { type: 'string' } }, ['label', 'href']),
+}
+
+// ─── chart kinds ─────────────────────────────────────────────────────────
+// JSON Schema mirrors of the spec types in charts.ts. That module passes
+// them to register(), so the chart kinds describe themselves once it is
+// imported. Keep the two in sync.
+
+const chartDatumProp = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: {
+      label: { type: 'string' },
+      value: { type: 'number' },
+      color: { type: 'string' },
+    },
+    required: ['label', 'value'],
+    additionalProperties: false,
+  },
+} as const
+
+const chartCommon = {
+  data: chartDatumProp,
+  width: { type: 'number' },
+  height: { type: 'number' },
+  title: { type: 'string' },
+} as const
+
+export const CHART_SCHEMAS: Record<string, SpecSchema> = {
+  'bar-chart': spec('bar-chart', chartCommon, ['data']),
+  'line-chart': spec('line-chart', chartCommon, ['data']),
+  'area-chart': spec('area-chart', chartCommon, ['data']),
+  'pie-chart': spec('pie-chart', chartCommon, ['data']),
+  sparkline: spec(
+    'sparkline',
+    {
+      data: { type: 'array', items: { type: 'number' } },
+      width: { type: 'number' },
+      height: { type: 'number' },
+      color: { type: 'string' },
+    },
+    ['data'],
+  ),
 }

@@ -1,6 +1,6 @@
 import { EventSchemas } from '@ag-ui/core'
 import { describe, expect, it } from 'vitest'
-import { type MockEvent, runMockAgent } from './agui-core'
+import { DEMO_PROMPTS, type MockEvent, runMockAgent } from './agui-core'
 
 type PartialInput = {
   messages?: unknown[]
@@ -75,6 +75,20 @@ describe('runMockAgent', () => {
     const [call] = toolCallsOf(events)
     expect(call.name).toBe('render_ui')
     expect(JSON.stringify(call.args)).toContain('"kind":"form"')
+  })
+
+  it('draws charts for chart prompts', async () => {
+    const events = await collect({ messages: [user('chart my week')] })
+    const [call] = toolCallsOf(events)
+    expect(call.name).toBe('render_ui')
+    const spec = JSON.stringify(call.args)
+    for (const kind of ['line-chart', 'bar-chart', 'pie-chart']) {
+      expect(spec, kind).toContain(`"kind":"${kind}"`)
+    }
+  })
+
+  it('offers a chart prompt among the demo prompts', () => {
+    expect(DEMO_PROMPTS.some((prompt) => prompt.includes('chart'))).toBe(true)
   })
 
   it('calls the confirm_action HITL tool for destructive prompts', async () => {

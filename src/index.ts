@@ -40,7 +40,7 @@ export {
   unregister,
 } from './registry'
 export { safeHref, safeImageSrc } from './safe-url'
-export { BUILTIN_SCHEMAS } from './schemas'
+export { BUILTIN_SCHEMAS, CHART_SCHEMAS } from './schemas'
 export type {
   ActionEvent,
   ActionHandler,

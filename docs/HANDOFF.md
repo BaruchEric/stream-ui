@@ -2,6 +2,8 @@
 
 > **Date:** 2026-06-12 · **Author:** Eric (with Claude) · **Repo state:** `main`, AG-UI work in commits `63119a6`…`1ae95c6` + follow-up fix/docs commits · **Versions:** core 0.8.0, `stream-ui-agui` 0.1.0 · **Status:** AG-UI integration complete locally; nothing pushed or published to npm yet.
 
+> **Update 2026-12-29.** `main` is pushed and deploys the playground. Since this handoff the core gained a charts module (`src/charts.ts`, the `./charts` subpath, `CHART_SCHEMAS`), ported from the copy vendored in the ripe app, and the mock AG-UI agent answers `chart my week`. The core is still 0.8.0: the 0.9.0 release under Next steps now carries charts too.
+
 This doc reads cold. New to the repo: read TL;DR → Quick start → Files to know (and `CLAUDE.md` for conventions). Picking up where we stopped: jump to **Concerns** then **Next steps**.
 
 ---
