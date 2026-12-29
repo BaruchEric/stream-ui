@@ -16,7 +16,13 @@ type Report = {
   summary: { errors: number; warnings: number; infos: number }
 }
 
-const r = spawnSync('bunx', ['@google/design.md@latest', 'lint', '--format=json', 'DESIGN.md'], {
+// Pinned on purpose. With @latest, linter 0.3.0 and later (a motion schema, a
+// check on the variants key) turned the 0/0 baseline into six warnings and
+// failed CI on a commit that never touched DESIGN.md. Move the pin and
+// DESIGN.md together.
+const DESIGN_MD_CLI = '@google/design.md@0.2.0'
+
+const r = spawnSync('bunx', [DESIGN_MD_CLI, 'lint', '--format=json', 'DESIGN.md'], {
   encoding: 'utf8',
   stdio: ['inherit', 'pipe', 'pipe'],
 })

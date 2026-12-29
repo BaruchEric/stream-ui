@@ -38,7 +38,7 @@
   "scripts": {
     "tokens": "bun run scripts/design-to-css.ts",
     "lint:design": "bun run scripts/lint-design.ts",
-    "diff:design": "bunx @google/design.md@latest diff",
+    "diff:design": "bunx @google/design.md@0.2.0 diff",
     "build": "bun run tokens && tsup src/index.ts src/charts.ts --format esm --dts --clean && bun run scripts/build-styles.ts && bun run build:agui",
     "build:agui": "cd packages/agui && bun run build",
     "dev": "bun run tokens && tsup src/index.ts src/charts.ts --format esm --dts --watch --onSuccess \"bun run scripts/build-styles.ts\"",
