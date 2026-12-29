@@ -111,6 +111,6 @@ form.addEventListener('submit', (event) => {
   void send(input.value)
 })
 
-mountSuggestionChips(suggestions, DEMO_PROMPTS, (prompt) => void send(prompt))
+mountSuggestionChips(suggestions, DEMO_PROMPTS, (prompt) => void send(prompt), 'chat-suggestion')
 
 setStatus('idle')

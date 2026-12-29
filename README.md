@@ -325,6 +325,8 @@ Opens a 3-pane demo at http://localhost:5173:
 
 Try: `palette` (renders one of every kind), `make a button`, `alert error`, `show a table`, `add a checkbox`.
 
+Both pages take their look from `playground/style.css`. The page around the panels is always dark. The UI panel is the one part that changes: it is a paper surface when the light design tokens are in use and an ink surface with the dark ones, so components sit on the background their tokens were made for. It follows the system setting, or the theme picked in the settings popover. Below 760px the panels stack and the page scrolls. The two typefaces, Fraunces and JetBrains Mono, load from Google Fonts.
+
 ### AG-UI demo
 
 With the playground server running (`bun run playground:full`, no API key needed for this part), open http://localhost:5173/agui.html — a mock keyword-routed agent speaking real AG-UI events over SSE drives the adapter end-to-end. Try `build a signup form` (generative UI), `delete my reports` (human-in-the-loop confirm), `interrupt delete my reports` (first-class interrupt + resume), `show the counter` (shared state), `chart my week` and `chart my month` (charts; the month has more labels than a narrow plot can print, so it shows the label axis thinning them), `what time is it?` (frontend tool).

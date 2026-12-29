@@ -6,6 +6,12 @@
     <!-- An empty icon, so the browser does not ask the server for /favicon.ico. -->
     <link rel="icon" href="data:," />
     <title>stream-ui playground</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=JetBrains+Mono:ital,wght@0,400..700;1,400..700&display=swap"
+    />
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
@@ -30,7 +36,7 @@
         <div id="chat-templates" class="chat-templates" aria-label="Prompt templates"></div>
         <div id="chat-suggestions" class="chat-suggestions" aria-label="Prompt suggestions"></div>
         <form id="chat-form" class="chat-input">
-          <input id="chat-input" type="text" placeholder="Ask the agent…" autocomplete="off" autofocus />
+          <input id="chat-input" type="text" placeholder="Ask the agent…" aria-label="Message for the agent" autocomplete="off" autofocus />
           <button type="submit">Send</button>
         </form>
       </section>
@@ -46,7 +52,7 @@
 
       <section class="region region-ui">
         <h2>UI</h2>
-        <div id="ui-stage" class="scroll"></div>
+        <div id="ui-stage" class="scroll stage"></div>
       </section>
 
       <div class="resizer" data-pair="top-bottom" role="separator" aria-label="Resize top row and UI panel"></div>

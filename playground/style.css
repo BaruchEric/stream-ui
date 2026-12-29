@@ -1,185 +1,526 @@
+/* stream-ui playground, the "Editorial Lab" look.
+   Type: Fraunces italic for display, JetBrains Mono for everything technical.
+   Both load from Google Fonts through the link tags in index.html and agui.html.
+   Palette: an ink ground, bone text and one accent per region.
+   The page chrome is always dark. The stage that shows stream-ui components
+   switches between an ink surface and a paper surface, so it matches the set
+   of design tokens in use (see "Stage surface"). */
+
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, -apple-system, sans-serif;
-  line-height: 1.5;
+  color-scheme: dark;
+
+  /* Palette */
+  --ink-900: #07090d;
+  --ink-800: #0c0f15;
+  --ink-700: #11151c;
+  --ink-600: #161b24;
+  --ink-500: #1d2430;
+  --ink-400: #283040;
+
+  --bone-100: #f5efde;
+  --bone-200: #ece4d2;
+  --bone-300: #d8cfba;
+  --bone-400: #9d9684;
+
+  --accent-chat: #ff8a5b; /* persimmon: the human side */
+  --accent-chat-soft: #ff8a5b22;
+  --accent-ai: #7fcfff; /* ice: the agent's stream */
+  --accent-ai-soft: #7fcfff22;
+  --accent-ui: #d9ff5e; /* chartreuse: rendered UI */
+  --accent-ui-soft: #d9ff5e22;
+
+  --hair: rgba(236, 228, 210, 0.1);
+  --hair-strong: rgba(236, 228, 210, 0.22);
+
+  /* The paper stage: its surface, its ink text and darker accents. The paper
+     is close to white because the light design tokens are tuned for a white
+     page. On the bone above, primary, link and error text drop under 4.5:1. */
+  --paper: #fbf8ef;
+  --paper-ink: #1c1b18;
+  --paper-muted: #6b6655;
+  --paper-chat: #b5451b;
+  --paper-ai: #1f6f9c;
+  --paper-ui: #5c7300;
+
+  --focus-ring: var(--accent-ui);
+
+  /* The shortest the chat panel may get: its header, the template picker, two
+     rows of suggestions and the input, with room for one message above them. */
+  --chat-min: 19rem;
+
+  /* Type */
+  --font-display: "Fraunces", "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.55;
+  font-feature-settings: "ss01", "ss02", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html,
 body {
-  margin: 0;
-  padding: 1rem;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
+  background: var(--ink-900);
+  color: var(--bone-200);
 }
 
-header {
-  margin-bottom: 1rem;
-  flex: 0 0 auto;
+body {
+  position: relative;
+  margin: 0;
+  padding: 1.25rem 1.5rem 1rem;
+  height: 100dvh;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
+  flex-direction: column;
+  overflow: hidden;
 }
+
+/* Grain */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.95  0 0 0 0 0.93  0 0 0 0 0.85  0 0 0 0.18 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  z-index: 0;
+}
+
+/* Blueprint hatch and two soft washes of accent color */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      transparent 0,
+      transparent 38px,
+      rgba(127, 207, 255, 0.025) 38px,
+      rgba(127, 207, 255, 0.025) 39px
+    ),
+    radial-gradient(1200px 800px at 12% -10%, rgba(255, 138, 91, 0.08), transparent 60%),
+    radial-gradient(900px 700px at 95% 110%, rgba(217, 255, 94, 0.06), transparent 60%);
+}
+
+body > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Header */
+header {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 1.5rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--hair);
+  position: relative;
+  /* Above the grid, so the settings popover opens over the regions. */
+  z-index: 2;
+}
+
+header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 1px;
+  background: var(--hair);
+}
+
 .header-main {
   flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
 }
+
+h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(2.4rem, 4.8vw, 3.8rem);
+  font-variation-settings: "opsz" 144;
+  letter-spacing: -0.02em;
+  line-height: 0.92;
+  color: var(--bone-100);
+  position: relative;
+  display: inline-block;
+  width: max-content;
+  max-width: 100%;
+}
+
+h1::before {
+  content: "◆";
+  position: absolute;
+  left: -1.4rem;
+  top: 0.45rem;
+  font-style: normal;
+  font-size: 0.6rem;
+  color: var(--accent-ui);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+header p {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--bone-400);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+header p::before {
+  content: "· ";
+  color: var(--accent-ui);
+}
+
+header a,
+.agui-meta a {
+  color: var(--accent-ai);
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+header a:hover,
+.agui-meta a:hover {
+  color: var(--bone-100);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  background: var(--ink-600);
+  color: var(--bone-100);
+  padding: 0.08rem 0.45rem;
+  border-radius: 2px;
+  border: 1px solid var(--hair);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
 .header-actions {
   position: relative;
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
+
 .settings-btn {
   background: transparent;
-  border: 1px solid rgba(127, 127, 127, 0.3);
-  color: inherit;
+  border: 1px solid var(--hair-strong);
+  color: var(--bone-200);
   cursor: pointer;
-  font-size: 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   line-height: 1;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.35rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 2px;
+  transition: all 140ms ease;
 }
+
 .settings-btn:hover {
-  background: rgba(127, 127, 127, 0.12);
+  background: var(--ink-600);
+  border-color: var(--accent-ui);
+  color: var(--accent-ui);
 }
+
 .settings-popover {
   position: absolute;
-  top: calc(100% + 0.4rem);
+  top: calc(100% + 0.6rem);
   right: 0;
-  min-width: 260px;
-  max-width: 320px;
-  background: Canvas;
-  color: CanvasText;
-  border: 1px solid rgba(127, 127, 127, 0.35);
-  border-radius: 0.5rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  padding: 0.75rem;
-  z-index: 10;
+  min-width: 280px;
+  max-width: min(340px, calc(100vw - 2rem));
+  background: var(--ink-700);
+  color: var(--bone-200);
+  border: 1px solid var(--hair-strong);
+  border-radius: 4px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    0 0 0 4px rgba(217, 255, 94, 0.04);
+  padding: 1rem;
+  z-index: 20;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 1rem;
+  animation: popover-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
+
 .settings-popover[hidden] {
   display: none;
 }
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .settings-section {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-}
-.settings-section h3 {
-  margin: 0;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  opacity: 0.65;
-}
-.settings-layout-presets {
-  display: flex;
-  gap: 0.35rem;
-}
-.settings-layout-presets button {
-  flex: 1;
-  padding: 0.35rem 0.4rem;
-  border: 1px solid rgba(127, 127, 127, 0.3);
-  background: transparent;
-  color: inherit;
-  border-radius: 0.35rem;
-  cursor: pointer;
-  font-size: 0.8rem;
-}
-.settings-layout-presets button[aria-pressed="true"] {
-  background: rgba(100, 150, 255, 0.2);
-  border-color: rgba(100, 150, 255, 0.6);
-}
-.settings-logout {
-  background: rgba(220, 60, 60, 0.15);
-  border: 1px solid rgba(220, 60, 60, 0.5);
-  color: rgb(220, 60, 60);
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.35rem;
-  cursor: pointer;
-  font-size: 0.85rem;
-}
-.settings-logout:hover {
-  background: rgba(220, 60, 60, 0.25);
+  gap: 0.5rem;
 }
 
+.settings-section h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--bone-400);
+}
+
+/* A short accent rule ahead of each settings heading. */
+.settings-section h3::before {
+  content: "";
+  width: 0.9rem;
+  height: 1px;
+  background: var(--accent-ui);
+}
+
+.settings-layout-presets,
 .settings-theme-row {
   display: flex;
-  flex-wrap: wrap;
   gap: 0.35rem;
+  flex-wrap: wrap;
 }
-.settings-theme-btn {
-  flex: 1 0 auto;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid rgba(127, 127, 127, 0.3);
+
+/* The reset button, the model picker and its custom-slug field carry no
+   class, so the rules reach them through their section. */
+.settings-layout-presets button,
+.settings-theme-btn,
+.settings-section > button:not([class]) {
+  flex: 1 1 auto;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--hair-strong);
   background: transparent;
-  color: inherit;
-  border-radius: 0.35rem;
+  color: var(--bone-200);
+  border-radius: 2px;
   cursor: pointer;
   font: inherit;
-  font-size: 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  transition: all 140ms ease;
 }
+
+.settings-layout-presets button:hover:not([aria-pressed="true"]),
+.settings-theme-btn:hover:not([aria-pressed="true"]),
+.settings-section > button:not([class]):hover {
+  background: var(--ink-500);
+  border-color: var(--bone-400);
+}
+
+.settings-layout-presets button[aria-pressed="true"],
 .settings-theme-btn[aria-pressed="true"] {
-  background: var(--sui-colors-primary, rgb(80, 140, 220));
-  color: var(--sui-colors-on-primary, white);
-  border-color: var(--sui-colors-primary, rgb(80, 140, 220));
-}
-.settings-theme-btn:hover:not([aria-pressed="true"]) {
-  background: rgba(127, 127, 127, 0.15);
+  background: var(--accent-ui);
+  color: var(--ink-900);
+  border-color: var(--accent-ui);
+  font-weight: 700;
 }
 
 .settings-hide-ai-row {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--bone-300);
 }
 
-h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.5rem;
+.settings-hide-ai-row input[type="checkbox"] {
+  accent-color: var(--accent-ui);
 }
 
-header p {
-  margin: 0;
-  opacity: 0.7;
-  font-size: 0.875rem;
+.settings-logout {
+  background: transparent;
+  border: 1px solid rgba(255, 122, 89, 0.4);
+  color: var(--accent-chat);
+  padding: 0.5rem 0.7rem;
+  border-radius: 2px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
-code {
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  background: rgba(127, 127, 127, 0.15);
-  padding: 0.05rem 0.3rem;
-  border-radius: 0.25rem;
+.settings-logout:hover {
+  background: rgba(255, 122, 89, 0.1);
+  border-color: var(--accent-chat);
 }
 
+/* Grid and regions. The numeral in a region's heading counts the regions on
+   the page, so it stays right when the AI panel is hidden and on the AG-UI
+   page, which has two. */
 .grid {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.6rem;
   flex: 1;
   min-height: 0;
+  counter-reset: region;
 }
 
 .region {
   min-width: 0;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ink-800);
+  border: 1px solid var(--hair);
+  border-radius: 4px;
+  padding: 0.85rem 1rem 0.95rem;
+  position: relative;
+  overflow: hidden;
+  opacity: 0;
+  animation: region-in 540ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  counter-increment: region;
 }
 
+.region-chat {
+  --region-accent: var(--accent-chat);
+  animation-delay: 60ms;
+}
+.region-ai {
+  --region-accent: var(--accent-ai);
+  animation-delay: 140ms;
+}
+.region-ui {
+  --region-accent: var(--accent-ui);
+  animation-delay: 220ms;
+}
+
+@keyframes region-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Accent stripe along the top edge */
+.region::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--region-accent, var(--bone-300)) 12%,
+    var(--region-accent, var(--bone-300)) 88%,
+    transparent
+  );
+  opacity: 0.6;
+}
+
+/* Only the region's own heading. A plain ".region h2" would also restyle
+   every h2 that a rendered component puts on the stage. */
+.region > h2,
+.region > .panel-header > h2 {
+  margin: 0 0 0.65rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--bone-300);
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.region > h2::before,
+.region > .panel-header > h2::before {
+  content: counter(region, decimal-leading-zero);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 300;
+  font-size: 1.5rem;
+  letter-spacing: 0;
+  color: var(--region-accent, var(--bone-200));
+  margin-right: 0.15rem;
+  line-height: 0.7;
+  position: relative;
+  top: 1px;
+}
+
+/* Resizers */
 .resizer {
-  background: rgba(127, 127, 127, 0.25);
-  border-radius: 3px;
-  transition: background 120ms ease;
+  background: transparent;
+  border-radius: 0;
   user-select: none;
   touch-action: none;
+  position: relative;
+  z-index: 1;
 }
-.resizer:hover,
-.resizer.dragging {
-  background: rgba(100, 150, 255, 0.6);
+
+/* The track is 6px. This widens what the pointer can grab into the gaps on
+   either side of it. */
+.resizer::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
 }
+
+.resizer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: var(--hair);
+  transition: background 140ms ease;
+}
+
+.resizer.axis-row::after {
+  height: 1px;
+}
+
+.resizer.axis-col::after {
+  width: 1px;
+}
+
+.resizer:hover::after,
+.resizer.dragging::after {
+  background: var(--accent-ui);
+  box-shadow: 0 0 12px rgba(217, 255, 94, 0.5);
+}
+
 .resizer.axis-row {
   cursor: row-resize;
 }
@@ -187,10 +528,10 @@ code {
   cursor: col-resize;
 }
 
-/* ─── Preset: default (CHAT + AI on top row, UI fills bottom) ─── */
+/* Layouts */
 .grid[data-layout="default"] {
   grid-template-columns: minmax(160px, var(--col-chat, 1fr)) 6px minmax(160px, var(--col-ai, 1fr));
-  grid-template-rows: minmax(80px, var(--row-top, 1fr)) 6px minmax(0, var(--row-ui, 3fr));
+  grid-template-rows: minmax(var(--chat-min), var(--row-top, 2fr)) 6px minmax(0, var(--row-ui, 3fr));
   grid-template-areas:
     "chat chat-ai ai"
     "top-bottom top-bottom top-bottom"
@@ -217,7 +558,7 @@ code {
 
 .grid[data-layout="default"][data-hide-ai] {
   grid-template-columns: 1fr;
-  grid-template-rows: minmax(80px, var(--row-top, 1fr)) 6px minmax(0, var(--row-ui, 3fr));
+  grid-template-rows: minmax(var(--chat-min), var(--row-top, 2fr)) 6px minmax(0, var(--row-ui, 3fr));
   grid-template-areas:
     "chat"
     "top-bottom"
@@ -228,7 +569,6 @@ code {
   display: none;
 }
 
-/* ─── Preset: sideBySide (CHAT | AI | UI in one row) ─── */
 .grid[data-layout="sideBySide"] {
   grid-template-rows: 1fr;
   grid-template-columns:
@@ -273,11 +613,10 @@ code {
   grid-area: chat-ai;
 }
 
-/* ─── Preset: stacked (CHAT / AI / UI in one column) ─── */
 .grid[data-layout="stacked"] {
   grid-template-columns: 1fr;
   grid-template-rows:
-    minmax(80px, var(--row-chat, 1fr))
+    minmax(var(--chat-min), var(--row-chat, 1fr))
     6px
     minmax(80px, var(--row-ai, 1fr))
     6px
@@ -310,7 +649,7 @@ code {
 
 .grid[data-layout="stacked"][data-hide-ai] {
   grid-template-rows:
-    minmax(80px, var(--row-chat, 1fr))
+    minmax(var(--chat-min), var(--row-chat, 1fr))
     6px
     minmax(80px, var(--row-ui, 1fr));
   grid-template-areas:
@@ -327,74 +666,142 @@ body.resizing-row {
   cursor: row-resize;
   user-select: none;
 }
-
 body.resizing-col {
   cursor: col-resize;
   user-select: none;
 }
 
-.region {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid rgba(127, 127, 127, 0.4);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-  min-height: 0;
-}
-
-.region h2 {
-  margin: 0 0 0.5rem;
-  font-size: 0.75rem;
-  letter-spacing: 0.1em;
-  opacity: 0.6;
-  font-weight: 600;
-}
-
+/* Scroll areas */
 .scroll {
-  flex: 1;
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
-  padding: 0.25rem 0;
+  padding: 0.35rem 0.1rem 0.35rem 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hair-strong) transparent;
 }
 
+/* Chat */
 #chat-log {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.55rem;
+  /* A gutter for the marker that hangs to the left of an agent message. */
+  padding-left: 1.3rem;
 }
 
 .chat-msg {
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 4px;
   white-space: pre-wrap;
-  word-wrap: break-word;
-  max-width: 90%;
-  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+  max-width: 88%;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  flex: 0 0 auto;
+  position: relative;
+  animation: msg-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* A long message shows two lines until it is opened. */
+.chat-msg.clampable {
+  cursor: pointer;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.chat-msg.clampable.expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  max-height: 12rem;
+  overflow-y: auto;
 }
 
 .chat-human {
   align-self: flex-end;
-  background: rgba(100, 150, 255, 0.18);
+  background: var(--accent-chat-soft);
+  color: var(--bone-100);
+  border: 1px solid rgba(255, 138, 91, 0.3);
+  border-bottom-right-radius: 1px;
+}
+
+/* Corner tick on a human message. A clamped message leaves it out, because
+   the two-line clamp would count it as content. */
+.chat-human:not(.clampable)::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--accent-chat);
+  border-bottom: 2px solid var(--accent-chat);
 }
 
 .chat-agent {
   align-self: flex-start;
-  background: rgba(150, 150, 150, 0.18);
+  background: var(--ink-700);
+  color: var(--bone-200);
+  border: 1px solid var(--hair-strong);
+  border-bottom-left-radius: 1px;
 }
 
+.chat-agent:not(.clampable)::before {
+  content: "◇";
+  position: absolute;
+  left: -1.2rem;
+  top: 0.55rem;
+  font-size: 0.6rem;
+  color: var(--bone-400);
+}
+
+/* A system note sits between two short rules. */
 .chat-system {
   align-self: center;
-  font-size: 0.75rem;
-  opacity: 0.65;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 100%;
+  font-family: var(--font-display);
   font-style: italic;
+  font-size: 0.78rem;
+  color: var(--bone-400);
   background: transparent;
   padding: 0.25rem 0;
+  letter-spacing: 0.01em;
 }
 
+.chat-system::before,
+.chat-system::after {
+  content: "";
+  flex: 0 0 1.25rem;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+/* Chat templates and suggestions */
 .chat-templates {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-top: 0.5rem;
+  margin-top: 0.65rem;
   flex: 0 0 auto;
 }
 
@@ -402,39 +809,104 @@ body.resizing-col {
   display: none;
 }
 
-.chat-templates-label {
-  font-size: 0.78rem;
-  opacity: 0.7;
+.chat-templates-label,
+.agui-label {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--bone-400);
 }
 
 .chat-templates select {
   flex: 1;
+}
+
+.chat-templates select,
+.settings-section > select {
   min-width: 0;
   font: inherit;
-  font-size: 0.78rem;
-  padding: 0.3rem 0.5rem;
-  background: transparent;
-  color: inherit;
-  border: 1px solid rgba(127, 127, 127, 0.35);
-  border-radius: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  padding: 0.4rem 1.6rem 0.4rem 0.55rem;
+  background-color: var(--ink-700);
+  color: var(--bone-200);
+  border: 1px solid var(--hair-strong);
+  border-radius: 2px;
   cursor: pointer;
+  transition: all 140ms ease;
+  appearance: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23d8cfba' stroke-width='1.5'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 0.6rem center;
 }
 
 .chat-templates select:hover {
-  border-color: rgba(100, 150, 255, 0.6);
+  background-color: var(--ink-600);
+  border-color: var(--accent-chat);
 }
 
-.chat-templates select:focus-visible {
-  outline: 2px solid rgba(100, 150, 255, 0.7);
-  outline-offset: 1px;
+.settings-section > select {
+  background-color: var(--ink-600);
 }
 
+.settings-section > select:hover {
+  border-color: var(--accent-ui);
+}
+
+.settings-section > input[type="text"] {
+  min-width: 0;
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  padding: 0.4rem 0.55rem;
+  background: var(--ink-600);
+  color: var(--bone-100);
+  border: 1px solid var(--hair-strong);
+  border-radius: 2px;
+}
+
+.settings-section > input[type="text"]::placeholder {
+  color: var(--bone-400);
+}
+
+/* The accent border and the ring are the field's focus mark. */
+.settings-section > input[type="text"]:focus {
+  outline: none;
+  border-color: var(--accent-ui);
+  box-shadow: 0 0 0 1px var(--accent-ui);
+}
+
+.chat-templates select:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* At most two rows. More than that scrolls, so the chat panel's height does
+   not depend on how many suggestions there are. */
 .chat-suggestions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-top: 0.5rem;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+  /* Room for the focus ring, which the scroll box would clip. */
+  padding: 3px;
+  margin-inline: -3px;
   flex: 0 0 auto;
+  max-height: 4.6rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hair-strong) transparent;
+}
+
+/* A short window, such as a laptop's, keeps one row and gives the second to
+   the chat log. */
+@media (max-height: 820px) {
+  .chat-suggestions {
+    max-height: 2.5rem;
+  }
 }
 
 .chat-suggestions:empty {
@@ -442,21 +914,31 @@ body.resizing-col {
 }
 
 .chat-suggestion {
+  flex: 0 0 auto;
   font: inherit;
-  font-size: 0.78rem;
-  padding: 0.25rem 0.6rem;
-  background: rgba(100, 150, 255, 0.08);
-  color: inherit;
-  border: 1px solid rgba(100, 150, 255, 0.35);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 0.3rem 0.7rem;
+  background: transparent;
+  color: var(--bone-300);
+  border: 1px solid var(--hair-strong);
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
+  letter-spacing: 0.02em;
+  transition: all 140ms ease;
 }
 
-.chat-suggestion:hover,
-.chat-suggestion:focus {
-  background: rgba(100, 150, 255, 0.18);
-  outline: none;
+.chat-suggestion::before {
+  content: "→ ";
+  color: var(--accent-chat);
+  margin-right: 0.1rem;
+}
+
+.chat-suggestion:hover {
+  background: var(--accent-chat-soft);
+  border-color: var(--accent-chat);
+  color: var(--bone-100);
 }
 
 .chat-suggestion:disabled {
@@ -464,169 +946,526 @@ body.resizing-col {
   cursor: not-allowed;
 }
 
+/* Chat input */
 .chat-input {
   display: flex;
   gap: 0.5rem;
-  margin-top: 0.5rem;
+  margin-top: 0.7rem;
   flex: 0 0 auto;
+  position: relative;
+}
+
+.chat-input::before {
+  content: "›";
+  position: absolute;
+  left: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--accent-chat);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 2;
 }
 
 .chat-input input {
   flex: 1;
-  padding: 0.5rem 0.75rem;
+  min-width: 0;
+  padding: 0.65rem 0.85rem 0.65rem 1.7rem;
   font: inherit;
-  background: transparent;
-  color: inherit;
-  border: 1px solid rgba(127, 127, 127, 0.5);
-  border-radius: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  background: var(--ink-700);
+  color: var(--bone-100);
+  border: 1px solid var(--hair-strong);
+  border-radius: 2px;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 
+.chat-input input::placeholder {
+  color: var(--bone-400);
+  font-style: italic;
+}
+
+/* The accent border and the ring are the input's focus mark. */
 .chat-input input:focus {
-  outline: 2px solid
-    color-mix(in srgb, var(--sui-colors-primary, rgb(100, 150, 255)) 50%, transparent);
-  outline-offset: -1px;
+  outline: none;
+  border-color: var(--accent-chat);
+  box-shadow:
+    0 0 0 1px var(--accent-chat),
+    0 0 24px rgba(255, 138, 91, 0.18);
 }
 
 .chat-input button {
-  padding: 0.5rem 1rem;
+  padding: 0.65rem 1.1rem;
   font: inherit;
-  background: transparent;
-  color: inherit;
-  border: 1px solid rgba(127, 127, 127, 0.5);
-  border-radius: 0.5rem;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: var(--accent-ui);
+  color: var(--ink-900);
+  border: 1px solid var(--accent-ui);
+  border-radius: 2px;
   cursor: pointer;
+  transition: all 140ms ease;
 }
 
-.chat-input button:hover,
-.chat-input button:focus {
-  background: rgba(127, 127, 127, 0.1);
+.chat-input button:hover {
+  background: var(--bone-100);
+  border-color: var(--bone-100);
+  box-shadow: 0 0 0 3px rgba(217, 255, 94, 0.18);
+}
+
+.chat-input button:active {
+  transform: translateY(1px);
 }
 
 .chat-input button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+  background: var(--ink-500);
+  color: var(--bone-400);
+  border-color: var(--hair-strong);
+  box-shadow: none;
 }
 
+/* AI stream */
 #ai-stream {
-  font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  counter-reset: ai-line;
+}
+
+#ai-stream:empty::before {
+  content: "◌  awaiting stream";
+  display: block;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.95rem;
+  color: var(--bone-400);
+  padding: 0.5rem 0;
 }
 
 .ai-line {
-  padding: 0.25rem 0;
-  border-bottom: 1px dotted rgba(127, 127, 127, 0.3);
-  opacity: 0.9;
+  padding: 0.3rem 0 0.3rem 2.2rem;
+  border-bottom: 1px dashed var(--hair);
   white-space: pre-wrap;
-  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  position: relative;
+  counter-increment: ai-line;
+}
+
+.ai-line::before {
+  content: counter(ai-line, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 0.3rem;
+  font-size: 0.62rem;
+  color: var(--bone-400);
+  letter-spacing: 0.05em;
+  width: 1.7rem;
+  text-align: right;
 }
 
 .ai-line:last-child {
   border-bottom: none;
 }
 
+/* A caret after the newest line */
+.ai-line:last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.95em;
+  margin-left: 0.25rem;
+  background: var(--accent-ai);
+  vertical-align: text-bottom;
+  animation: caret-blink 1s steps(2) infinite;
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
 .ai-line.thinking {
-  opacity: 0.6;
+  color: var(--bone-400);
   font-style: italic;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
 }
 
-.ai-line.action {
-  color: rgb(100, 200, 100);
-  opacity: 1;
+.ai-line.thinking::before {
+  color: var(--accent-ai);
 }
 
-#ui-stage {
+.ai-line.action,
+.ai-line.action::before {
+  color: var(--accent-ui);
+}
+
+/* Stage: where stream-ui components render, on both pages. Its scroll box
+   reaches into the region's padding, so a list marker or a focus ring that
+   hangs outside a component is not clipped. */
+.stage {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.85rem;
+  margin-inline: -0.75rem;
+  padding: 0.35rem 0.75rem;
+  scrollbar-color: light-dark(rgba(28, 27, 24, 0.3), var(--hair-strong)) transparent;
 }
 
-#ui-stage:empty::before {
-  content: "No UI yet — ask the agent.";
-  opacity: 0.4;
+.stage:empty {
+  align-items: center;
+  justify-content: center;
+}
+
+.stage:empty::before {
+  content: "No UI rendered yet. Ask the agent to make something.";
+  font-family: var(--font-display);
   font-style: italic;
+  font-weight: 300;
+  font-size: 1.1rem;
+  color: light-dark(var(--paper-muted), var(--bone-400));
+  text-align: center;
+  letter-spacing: 0.005em;
+  max-width: 28ch;
+  line-height: 1.4;
 }
 
-/* ─── consumer-registered example: kanban-card ─────────────────────────
- * Custom components registered via stream-ui's `register()` API can honor
- * the design system by reading DESIGN.md tokens directly — no extra spec
- * surface required. Consumers write plain CSS against `--sui-colors-*`
- * / `--sui-rounded-*` / `--sui-spacing-*` vars and get theme switching,
- * dark mode, and per-app overrides for free.
- */
+.stage:empty::after {
+  content: "◇";
+  display: block;
+  margin-top: 0.6rem;
+  color: var(--region-accent);
+  font-size: 0.8rem;
+  text-align: center;
+  animation: pulse 2.4s ease-in-out infinite;
+}
 
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+/* Stage surface. The page chrome is always dark, but the components on the
+   stage take their colors from the stream-ui design tokens, which have a
+   light set and a dark set. The region picks its color scheme by the same
+   rule the tokens use (the system setting, unless the theme picker forces
+   one), and every color below is a light-dark() pair: paper with ink text for
+   the light tokens, the ink panel for the dark ones. Light tokens on the ink
+   panel would be too dim to read. */
+.region-ui {
+  color-scheme: light dark;
+  --region-accent: light-dark(var(--paper-ui), var(--accent-ui));
+  --focus-ring: light-dark(var(--paper-ai), var(--accent-ui));
+  --sui-chart-surface: light-dark(var(--paper), var(--ink-800));
+  --sui-chart-on-surface: light-dark(var(--paper-ink), var(--bone-100));
+  background: light-dark(var(--paper), var(--ink-800));
+  color: light-dark(var(--paper-ink), var(--bone-200));
+}
+
+:root.sui-theme-light .region-ui {
+  color-scheme: light;
+}
+
+:root.sui-theme-dark .region-ui {
+  color-scheme: dark;
+}
+
+.region-ui > h2 {
+  color: light-dark(var(--paper-muted), var(--bone-300));
+}
+
+/* Panel header (the Clear button) */
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.45rem;
+}
+
+.region > .panel-header > h2 {
+  margin: 0;
+}
+
+.panel-header-btn {
+  background: transparent;
+  color: var(--bone-400);
+  border: 1px solid var(--hair-strong);
+  border-radius: 2px;
+  padding: 0.25rem 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.panel-header-btn:hover {
+  background: var(--ink-600);
+  color: var(--accent-chat);
+  border-color: var(--accent-chat);
+}
+
+/* Kanban demo card, a kind the playground registers itself. It renders on
+   the stage, so its colors are light-dark() pairs like the stage's own. */
 .kanban-card {
   display: flex;
   flex-direction: column;
-  gap: var(--sui-spacing-xs, 0.4rem);
-  border: 1px solid
-    color-mix(in srgb, var(--sui-colors-neutral, rgb(127, 127, 127)) 40%, transparent);
-  border-left: 3px solid;
-  border-radius: var(--sui-rounded-md, 0.5rem);
-  padding: var(--sui-spacing-sm, 0.6rem) var(--sui-spacing-md, 0.85rem);
-  background: color-mix(in srgb, var(--sui-colors-neutral, rgb(127, 127, 127)) 8%, transparent);
+  gap: 0.35rem;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-left: 3px solid var(--kanban-accent, currentColor);
+  border-radius: 3px;
+  padding: 0.65rem 0.85rem;
+  background: color-mix(in srgb, currentColor 5%, transparent);
 }
 
 .kanban-todo {
-  border-left-color: var(--sui-colors-neutral, rgb(180, 180, 180));
+  --kanban-accent: light-dark(var(--paper-muted), var(--bone-400));
 }
 .kanban-doing {
-  border-left-color: var(--sui-colors-warning, rgb(220, 170, 70));
+  --kanban-accent: light-dark(var(--paper-chat), var(--accent-chat));
 }
 .kanban-done {
-  border-left-color: var(--sui-colors-success, rgb(80, 180, 100));
+  --kanban-accent: light-dark(var(--paper-ui), var(--accent-ui));
 }
 
 .kanban-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sui-spacing-sm, 0.5rem);
+  gap: 0.5rem;
 }
 
 .kanban-title {
-  font-size: 0.9rem;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 1rem;
+  letter-spacing: -0.005em;
 }
 
 .kanban-status {
-  font-size: 0.65rem;
-  letter-spacing: 0.1em;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
   font-weight: 700;
-  padding: 0.1rem 0.4rem;
-  border-radius: var(--sui-rounded-pill, 999px);
-  background: color-mix(in srgb, var(--sui-colors-neutral, rgb(127, 127, 127)) 20%, transparent);
-}
-
-.kanban-todo .kanban-status {
-  color: var(--sui-colors-neutral, rgb(180, 180, 180));
-}
-.kanban-doing .kanban-status {
-  color: var(--sui-colors-warning, rgb(220, 170, 70));
-}
-.kanban-done .kanban-status {
-  color: var(--sui-colors-success, rgb(80, 180, 100));
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  text-transform: uppercase;
+  color: var(--kanban-accent);
+  border: 1px solid currentColor;
 }
 
 .kanban-assignee {
-  font-size: 0.75rem;
-  opacity: 0.7;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: light-dark(var(--paper-muted), var(--bone-400));
+  letter-spacing: 0.04em;
 }
 
-.panel-header {
+/* AG-UI page: a control panel beside the stage */
+.agui-grid {
+  grid-template-columns: minmax(280px, 1fr) 2fr;
+}
+
+.agui-panel {
+  gap: 0.75rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hair-strong) transparent;
+}
+
+.agui-panel > h2 {
+  margin-bottom: 0;
+}
+
+.agui-panel .chat-input,
+.agui-panel .chat-suggestions {
+  margin-top: 0;
+}
+
+/* The panel scrolls as a whole, so it shows every suggestion. */
+.agui-panel .chat-suggestions {
+  max-height: none;
+  overflow: visible;
+}
+
+.agui-thinking {
+  min-height: 1.4em;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.92rem;
+  color: var(--bone-400);
+}
+
+.agui-status {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-ui);
+}
+
+.agui-status[data-error="true"] {
+  color: var(--accent-chat);
+}
+
+.agui-state-block {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 0.4rem;
 }
 
-.panel-header-btn {
-  background: transparent;
-  color: var(--sui-fg, #ccc);
-  border: 1px solid var(--sui-border, #444);
-  border-radius: 4px;
-  padding: 2px 8px;
-  font-size: 0.75em;
-  cursor: pointer;
+.agui-state {
+  margin: 0;
+  background: var(--ink-700);
+  color: var(--bone-200);
+  border: 1px solid var(--hair);
+  border-radius: 2px;
+  padding: 0.5rem 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  white-space: pre;
+  overflow: auto;
+  max-height: 10rem;
 }
 
-.panel-header-btn:hover {
-  background: rgba(255, 255, 255, 0.05);
+.agui-meta {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.6;
+  color: var(--bone-400);
+}
+
+/* Focus. Zero specificity, so a component on the stage that has its own
+   focus style keeps it. */
+:where(button, select, a, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-ui);
+  color: var(--ink-900);
+}
+
+/* Narrow screens: one column in reading order, and the page scrolls. The
+   layout presets need a wide window, so they do not apply here. */
+@media (max-width: 760px) {
+  body {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    padding: 1rem 1rem 1.25rem;
+  }
+
+  header {
+    gap: 0.75rem;
+  }
+
+  h1::before {
+    left: -0.85rem;
+    font-size: 0.5rem;
+  }
+
+  .grid[data-layout],
+  .agui-grid {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .grid .resizer {
+    display: none;
+  }
+
+  /* The stage comes right after the chat, and the AI log last. The numerals
+     follow the order shown, not the order in the document. */
+  .region-chat {
+    order: 1;
+  }
+  .region-ui {
+    order: 2;
+    counter-set: region 2;
+  }
+  .region-ai {
+    order: 3;
+    counter-set: region 3;
+  }
+
+  .region {
+    flex: 0 0 auto;
+  }
+
+  .scroll {
+    flex: 0 0 auto;
+    max-height: 16rem;
+  }
+
+  #chat-log {
+    min-height: 3rem;
+  }
+
+  .stage {
+    min-height: 45vh;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .agui-panel {
+    overflow: visible;
+  }
+
+  .chat-suggestions {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* Reduced motion: no entrance, pulse or caret animation. A region starts at
+   opacity 0 for its entrance, so it has to be made visible here. */
+@media (prefers-reduced-motion: reduce) {
+  .region,
+  .chat-msg,
+  .settings-popover,
+  h1::before,
+  .stage:empty::after,
+  .ai-line:last-child::after {
+    animation: none;
+  }
+
+  .region {
+    opacity: 1;
+  }
+
+  .settings-btn,
+  .settings-layout-presets button,
+  .settings-theme-btn,
+  .settings-section > button:not([class]),
+  .settings-section > select,
+  .chat-templates select,
+  .chat-suggestion,
+  .chat-input input,
+  .chat-input button,
+  .panel-header-btn,
+  .resizer::after {
+    transition: none;
+  }
 }

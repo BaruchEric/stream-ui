@@ -60,7 +60,7 @@ Connects any AG-UI protocol agent (https://docs.ag-ui.com) to the renderer. Deps
 - `agent-core.ts` — LLM agent (Vercel AI SDK via AI Gateway) emitting the ad-hoc `{thinking|render|append|done|error}` SSE protocol for the original playground page.
 - `agui-core.ts` — keyword-routed mock agent speaking schema-valid AG-UI events; needs no API key; drives `/agui.html`.
 
-Playground is a vite multi-page app (`index.html` = LLM demo, `agui.html` = AG-UI demo); vite proxies `/api` and `/agui` to :3030.
+Playground is a vite multi-page app (`index.html` = LLM demo, `agui.html` = AG-UI demo); vite proxies `/api` and `/agui` to :3030. Both pages share `playground/style.css` and the same markup for a panel (`.region`) and for the element components render into (`.stage` inside `.region-ui`). Neither page carries inline styles. `playground/pages.test.ts` fails when a page uses a class the stylesheet has no rule for, drops the stage markup, or stops loading the two fonts.
 
 ## Workspace & module resolution (important, non-obvious)
 
@@ -73,7 +73,7 @@ Don't "simplify" this without re-testing all four consumers (tsc, vitest, vite d
 
 The ripe app vendors a copy of this package (`packages/stream-ui` in that repo, version 0.11.0). Since 2026-12-29 `src/` and `packages/agui/src/` are the same in both, so a change to either goes into both until ripe installs the package from npm.
 
-`@baruch-eric/stream-ui` is **not yet published to npm**; the adapter's peer dep is temporarily `peerDependenciesMeta.optional: true` so installs don't 404 — remove that flag when the core is published. Publishing needs the npm user `baruch-eric`, who owns the `@baruch-eric` scope, signed in with two-factor authentication on. On 2026-12-29 the registry answered 403 to a login that had no two-factor set up.
+`@baruch-eric/stream-ui` is **not yet published to npm**; the adapter's peer dep is temporarily `peerDependenciesMeta.optional: true` so installs don't 404 — remove that flag when the core is published. Publishing needs the npm user `baruch-eric`, who owns the `@baruch-eric` scope, signed in with two-factor authentication on. That user is the maintainer's own account: commit `16c9932` moved the package to it from an earlier scope. On 2026-12-29 the registry answered 403 to a login that had no two-factor set up.
 
 ## Environment / gotchas
 
@@ -81,4 +81,5 @@ The ripe app vendors a copy of this package (`packages/stream-ui` in that repo, 
 - The playground server walks parent dirs loading `.env` files (e.g. `~/Arik/dev/.env`). The AI SDK gateway reads `AI_GATEWAY_API_KEY`; `VERCEL_AI_GATEWAY_API_KEY` is aliased by `applyGatewayKeyAlias()` — it must be re-applied **after** env loading (module-load ordering bug happened once already).
 - The AG-UI protocol is pre-1.0 and moving (SDK 0.0.57, 33 event types, TypeScript SDK lives at `sdks/typescript/packages/*` in their repo). Unknown event types are deliberately warn-and-skip at both transport and dispatcher level.
 - Playground themes (settings ⚙️, localStorage) override design tokens — the Heritage theme paints `primary` red; don't mistake it for a variant bug.
+- The playground's page chrome is always dark, and only the stage changes surface. `.region-ui` sets `color-scheme` by the same rule the tokens use (the system setting unless `sui-theme-light` or `sui-theme-dark` is on `<html>`), and every stage color is a `light-dark()` pair. A color added for something that renders on the stage needs both values, or it is unreadable on one of the two surfaces.
 - `docs/agui-listing.md` holds prepared ag-ui Clients-table material; their CONTRIBUTING requires an issue-first flow and npm-published packages before submitting.
