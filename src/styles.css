@@ -869,6 +869,16 @@
   line-height: 1.1;
 }
 
+/* A long word in a figure or its label wraps inside the card. */
+.sui-kpi-label,
+.sui-metric-label,
+.sui-kpi-value,
+.sui-metric-value,
+.sui-kpi-delta,
+.sui-metric-hint {
+  overflow-wrap: anywhere;
+}
+
 .sui-kpi-delta {
   font-size: 0.85rem;
   font-weight: 500;
@@ -891,9 +901,36 @@
   color: color-mix(in srgb, currentColor 60%, transparent);
 }
 
-.sui-stat-grid {
+/* A stat-grid and a dashboard row use at most the columns the spec asks for
+   (--sui-grid-columns, set by the renderer) and fewer when a column would be
+   narrower than --sui-grid-min. The calc() is the width of one column when
+   all of them fit, so the track list never holds more than that many. */
+.sui-stat-grid,
+.sui-dashboard-grid {
   display: grid;
   gap: 0.75rem;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(
+        min(
+          100%,
+          max(
+            var(--sui-grid-min, 7rem),
+            calc((100% - (var(--sui-grid-columns, 1) - 1) * 0.75rem) / var(--sui-grid-columns, 1))
+          )
+        ),
+        1fr
+      )
+    );
+}
+
+.sui-dashboard-grid > * {
+  min-width: 0;
+}
+
+/* A chart needs more room than a figure does. */
+.sui-dashboard-grid:has(.sui-chart) {
+  --sui-grid-min: 15rem;
 }
 
 .sui-stat-grid-cell {
@@ -923,9 +960,4 @@
   font-size: 0.95rem;
   font-weight: 500;
   color: color-mix(in srgb, currentColor 75%, transparent);
-}
-
-.sui-dashboard-grid {
-  display: grid;
-  gap: 0.75rem;
 }

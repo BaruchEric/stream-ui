@@ -40,6 +40,16 @@ export type DashboardSpec = {
   }>
 }
 
+// The most columns a grid may use: the spec's count when it is a whole number
+// above zero, otherwise one per item up to four. The renderer cannot see how
+// wide the grid will be, so it hands this limit to the stylesheet, which uses
+// fewer columns when they would be too narrow to read.
+function columnLimit(requested: number | undefined, itemCount: number): number {
+  const asked = Math.floor(Number(requested))
+  if (asked >= 1) return asked
+  return Math.min(4, Math.max(1, itemCount))
+}
+
 function inferTrend(delta: number | undefined, explicit: KpiSpec['trend']): 'up' | 'down' | 'flat' {
   if (explicit) return explicit
   if (delta === undefined) return 'flat'
@@ -98,8 +108,7 @@ const renderMetric: Renderer<MetricSpec> = (spec) => {
 const renderStatGrid: Renderer<StatGridSpec> = (spec) => {
   const root = document.createElement('div')
   root.className = 'sui-stat-grid'
-  const cols = spec.columns ?? Math.min(4, Math.max(1, spec.items.length))
-  root.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`
+  root.style.setProperty('--sui-grid-columns', String(columnLimit(spec.columns, spec.items.length)))
   for (const item of spec.items) {
     const cell = renderKpi({
       kind: 'kpi',
@@ -134,8 +143,7 @@ const renderDashboard: Renderer<DashboardSpec> = (spec, onAction) => {
     }
     const grid = document.createElement('div')
     grid.className = 'sui-dashboard-grid'
-    const cols = row.columns ?? Math.min(4, Math.max(1, row.items.length))
-    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`
+    grid.style.setProperty('--sui-grid-columns', String(columnLimit(row.columns, row.items.length)))
     for (const item of row.items) {
       grid.appendChild(createElement(item, onAction))
     }
