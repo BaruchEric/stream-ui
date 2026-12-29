@@ -13,6 +13,25 @@ function hasRule(className: string): boolean {
   return new RegExp(`\\.${className}(?![\\w-])`).test(css)
 }
 
+// One happy-dom setting, read without trusting any type: true only when the
+// test environment has it switched on.
+function happyDomSetting(name: string): boolean {
+  const happy: unknown = Reflect.get(window, 'happyDOM')
+  if (typeof happy !== 'object' || happy === null || !('settings' in happy)) return false
+  const settings: unknown = happy.settings
+  if (typeof settings !== 'object' || settings === null) return false
+  return Reflect.get(settings, name) === true
+}
+
+// Each page links a stylesheet, a module script and Google Fonts. happy-dom
+// fetches what a parsed page links to unless vitest.config.ts turns that off,
+// and a test run must not wait on the network.
+describe('the test environment', () => {
+  it.each(['disableCSSFileLoading', 'disableJavaScriptFileLoading'])('has %s on', (name) => {
+    expect(happyDomSetting(name)).toBe(true)
+  })
+})
+
 describe.each(['index.html', 'agui.html'])('playground/%s', (page) => {
   const doc = new DOMParser().parseFromString(read(`./${page}`), 'text/html')
 

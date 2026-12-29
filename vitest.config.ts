@@ -9,6 +9,19 @@ export default defineConfig({
   },
   test: {
     environment: 'happy-dom',
+    // happy-dom fetches the stylesheets and scripts a parsed page links to.
+    // The playground pages link Google Fonts, so a test that parses one would
+    // wait on the network. No test here needs a linked file loaded. The third
+    // setting keeps happy-dom from logging an error for each file it skips.
+    environmentOptions: {
+      happyDOM: {
+        settings: {
+          disableCSSFileLoading: true,
+          disableJavaScriptFileLoading: true,
+          handleDisabledFileLoadingAsSuccess: true,
+        },
+      },
+    },
     include: [
       'src/**/*.test.ts',
       'playground/**/*.test.ts',
