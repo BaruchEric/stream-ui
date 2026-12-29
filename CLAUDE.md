@@ -32,13 +32,16 @@ Gate order before declaring work done: typecheck → lint → test → build. CI
 
 Three layers, one direction of data flow: agents emit `ComponentSpec` JSON → registry dispatches to pure renderers → DOM. User interactions flow back as `ActionEvent { action, payload? }`.
 
-### Core renderer — `src/` (`@baruch-eric/stream-ui`, zero runtime deps)
+### Core renderer — `src/` (`@baruch-eric/stream-ui`, no runtime deps; `zod` is an optional peer for `/prompt`)
 
-- `types.ts` — the `ComponentSpec` discriminated union (~23 kinds) + `BUILTIN_KINDS` runtime list.
-- `schemas.ts` — hand-authored plain-JSON-Schema per builtin kind (`BUILTIN_SCHEMAS`) and per chart kind (`CHART_SCHEMAS`). **Must stay in sync with `types.ts` and the spec types in `charts.ts`** — adapters derive the agent-facing tool schema from these. Child-spec arrays reference `#/$defs/componentSpec`; the tool-schema assembler supplies that def.
+- `types.ts` — the `ComponentSpec` discriminated union (~24 kinds incl. `markdown`) + `BUILTIN_KINDS` runtime list.
+- `spec-schemas.ts` — hand-authored plain-JSON-Schema per kind: `BUILTIN_SCHEMAS`, `CHART_SCHEMAS` and `DASHBOARD_SCHEMAS`. **Must stay in sync with `types.ts` and the spec types in `charts.ts` and `dashboard.ts`** — adapters derive the agent-facing tool schema from these. Child-spec arrays reference `#/$defs/componentSpec`; the tool-schema assembler supplies that def.
+- `schemas.ts` + `schema-registry.ts` + `prompt.ts` — the Zod schemas, `generateSystemPrompt()`, `tools()` and `sanitizeSpec()` behind the `./prompt` entry point. Server-side and DOM-free. Not the same thing as `spec-schemas.ts`: both describe the same kinds, one in Zod for validation and prompts, one in JSON Schema for the registry.
 - `registry.ts` — `register(kind, renderer, schema?)` / `getSchema` / `listKinds`; `createElement` never throws (unknown kinds render a fallback node).
 - `components.ts` — every builtin is a pure `(spec, onAction?) => HTMLElement`, callable without the registry.
 - `charts.ts` — `bar-chart`, `line-chart`, `area-chart`, `pie-chart` and `sparkline`, behind the `./charts` subpath export. Importing it registers the five kinds with their schemas; `index.ts` does not import it. Inside this repo import it as `../src/charts`, because the `@baruch-eric/stream-ui` alias covers the bare package name only. Text, bars and dots are HTML placed by percentage and only the line and gridlines are SVG, so a chart can stretch without distorting its type. The label axis carries one row of labels for each plot width in `LABEL_PLOT_WIDTHS` that changes what fits, and `styles.css` needs an `@container` rule for each width. A test in `charts.test.ts` compares the two.
+- `dashboard.ts` — `kpi`, `metric`, `stat-grid` and `dashboard`, behind the `./dashboard` subpath export. It registers itself the way `charts.ts` does. A `stat-grid` and a dashboard row get a column limit from the renderer (`--sui-grid-columns`) and wrap in CSS when a column would be narrower than `--sui-grid-min`.
+- `builders.ts` / `streaming.ts` / `markdown.ts` — typed spec builders (`./builders`), the partial-JSON parser for specs that are still streaming (`./streaming`), and the small markdown renderer behind the builtin `markdown` kind. It escapes HTML and passes link targets through `safe-url.ts`.
 - `index.ts` — auto-registers builtins on import; `render()` (replaces + preserves focus/selection), `append()`, `clear()`.
 
 ### AG-UI adapter — `packages/agui/` (`@baruch-eric/stream-ui-agui`)
@@ -67,6 +70,8 @@ The repo is a bun workspace where the **core package stays at the root** and `pa
 - a `paths` mapping in `packages/agui/tsconfig.json` (safe: no composite project references in this repo; that tsconfig is noEmit-only — tsup owns the build via `packages/agui/tsup.config.ts`, which marks core/`@ag-ui/core`/`fast-json-patch` external)
 
 Don't "simplify" this without re-testing all four consumers (tsc, vitest, vite dev, vite build).
+
+The ripe app vendors a copy of this package (`packages/stream-ui` in that repo, version 0.11.0). Since 2026-12-29 `src/` and `packages/agui/src/` are the same in both, so a change to either goes into both until ripe installs the package from npm.
 
 `@baruch-eric/stream-ui` is **not yet published to npm**; the adapter's peer dep is temporarily `peerDependenciesMeta.optional: true` so installs don't 404 — remove that flag when the core is published.
 

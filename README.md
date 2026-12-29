@@ -42,7 +42,7 @@ render(spec, stage, (event: ActionEvent) => {
 
 ### Component kinds
 
-**Display** — `text` · `heading` · `paragraph` · `code` · `divider` · `image`
+**Display** — `text` · `heading` · `paragraph` · `markdown` · `code` · `divider` · `image`
 
 **Container & layout** — `card` (now accepts `children`) · `stack` · `row` · `grid`
 
@@ -56,7 +56,13 @@ render(spec, stage, (event: ActionEvent) => {
 
 **Charts** (opt-in, see [Charts](#charts)) — `bar-chart` · `line-chart` · `area-chart` · `pie-chart` · `sparkline`
 
+**Dashboards** (opt-in, see [Dashboards](#dashboards)) — `kpi` · `metric` · `stat-grid` · `dashboard`
+
 Inputs and actions fire `ActionEvent { action, payload? }` through the optional handler — feed those back into your agent loop to close the human ↔ AI ↔ UI loop.
+
+A `form` fires `submit:<submitLabel>` unless it has an `action` of its own, which is the name to give it when your code matches on exact action names. A `button` sends its `payload` with the event when it has one.
+
+`markdown` renders headings, paragraphs, bold, italic, inline code, lists and links from a `content` string. It escapes any HTML in the source and drops `javascript:` and `data:` links.
 
 ### Charts
 
@@ -91,6 +97,21 @@ A chart fills the width of its container. In a `row`, a chart, or a card or stac
 | `--sui-chart-color` | the line, the area and the hover dot | `--sui-colors-primary` |
 | `--sui-chart-surface` | the readout, and the ring around a dot or a slice | system `Canvas` |
 | `--sui-chart-on-surface` | text in the readout | system `CanvasText` |
+
+### Dashboards
+
+```ts
+import '@baruch-eric/stream-ui/dashboard'
+```
+
+The import registers four kinds:
+
+- `kpi` is one figure with a `label`, a `value` and an optional `delta`. The delta is green when it is above zero and red below. Set `trend` when lower is better.
+- `metric` is a figure with a `unit` and a `hint`.
+- `stat-grid` lays out `items` of label and value in `columns`.
+- `dashboard` has an optional `title` and `rows`. Each row has `items`, which are specs of any kind, an optional `title` and a `columns` count.
+
+A `stat-grid` and a dashboard row use at most `columns` columns, or one per item up to four when the spec names no count. They use fewer when a column would be narrower than 7rem, or 15rem in a row that holds a chart, so three figures side by side on a desktop become two and one on a phone. Set `--sui-grid-min` to change that width.
 
 ### Composition
 
@@ -166,6 +187,71 @@ import { builtins } from '@baruch-eric/stream-ui'
 const buttonEl = builtins.button({ kind: 'button', label: 'Hi', action: 'x' })
 container.appendChild(buttonEl)
 ```
+
+### Prompts and tools
+
+`@baruch-eric/stream-ui/prompt` runs on the server and touches no DOM. It needs `zod` 4, which is an optional peer dependency, so install it when you use this entry point.
+
+```ts
+import { generateSystemPrompt, sanitizeSpec, tools } from '@baruch-eric/stream-ui/prompt'
+import { streamText, tool } from 'ai'
+
+const { render_ui, append_ui } = tools()
+await streamText({
+  model: 'anthropic/claude-sonnet-4-6',
+  system: generateSystemPrompt(),
+  tools: {
+    render_ui: tool({ description: render_ui.description, inputSchema: render_ui.inputSchema }),
+    append_ui: tool({ description: append_ui.description, inputSchema: append_ui.inputSchema }),
+  },
+  messages,
+})
+```
+
+- `generateSystemPrompt()` writes the kind catalog into a system prompt.
+- `tools()` returns `render_ui` and `append_ui` with Zod input schemas. Pass `{ kinds: [...] }` to offer fewer kinds.
+- `sanitizeSpec(spec)` fills in a missing `kind` on nested objects where the fields make it clear which kind was meant. Models drop `kind` on deep children often enough that the playground agent runs every spec through it.
+- `registerSchema(kind, zodSchema)` adds a custom kind, so it shows up in `tools()` and `generateSystemPrompt()`.
+
+### Streaming partial specs
+
+`@baruch-eric/stream-ui/streaming` parses a spec while the model is still writing it:
+
+```ts
+import { PartialSpecStream } from '@baruch-eric/stream-ui/streaming'
+
+const parser = new PartialSpecStream()
+for await (const chunk of textChunks) {
+  const { spec, changed } = parser.feed(chunk)
+  if (changed && spec) render(spec, stage, onAction)
+}
+```
+
+The parser keeps a string that is still growing, so a half-typed title shows as it arrives, and it drops a key whose value has not started.
+
+### Spec builders
+
+`@baruch-eric/stream-ui/builders` has one function per builtin kind that returns a typed spec literal, for code that would otherwise write the JSON by hand:
+
+```ts
+import { button, card, paragraph, row } from '@baruch-eric/stream-ui/builders'
+
+render(
+  card({
+    title: 'Confirm',
+    children: [
+      paragraph('Are you sure?'),
+      row([button({ label: 'OK', action: 'ok', variant: 'primary' })]),
+    ],
+  }),
+  stage,
+  onAction,
+)
+```
+
+### Claude skill
+
+The package ships `skills/stream-ui/SKILL.md`. Copy it into a project's `.claude/skills/` to brief Claude on the kinds and the API before agent work.
 
 ### Architecture
 

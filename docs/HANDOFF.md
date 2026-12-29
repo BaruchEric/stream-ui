@@ -2,7 +2,7 @@
 
 > **Date:** 2026-06-12 · **Author:** Eric (with Claude) · **Repo state:** `main`, AG-UI work in commits `63119a6`…`1ae95c6` + follow-up fix/docs commits · **Versions:** core 0.8.0, `stream-ui-agui` 0.1.0 · **Status:** AG-UI integration complete locally; nothing pushed or published to npm yet.
 
-> **Update 2026-12-29.** `main` is pushed and deploys the playground. The core is 0.9.0, tagged `v0.9.0`, and still not on npm: the publish under Next steps waits for a fresh `npm login`, and `packages/agui` keeps its optional peer dependency until then. Since this handoff the core gained a charts module (`src/charts.ts`, the `./charts` subpath, `CHART_SCHEMAS`), ported from the copy vendored in the ripe app. Its label axis prints more labels as the plot widens. The mock AG-UI agent answers `chart my week` and `chart my month`. `DESIGN.md` follows the current `@google/design.md` schema, which renamed the motion variables (`--sui-motion-fast-duration`, where it was `--sui-motion-duration-fast`) and moved the dark colors into a `dark` group under `colors`. The playground pages have an empty favicon, so the console is clean.
+> **Update 2026-12-29.** `main` is pushed and deploys the playground. The core is 0.11.0, tagged `v0.11.0`, and still not on npm: the publish under Next steps waits for a fresh `npm login`, and `packages/agui` keeps its optional peer dependency until then. The version jumped from 0.9.0 to match the copy vendored in the ripe app, because the core now holds everything that copy had: the `markdown` kind, a form's own `action`, a button's `payload`, the dashboard kinds (`./dashboard`), the Zod schemas with `generateSystemPrompt()`, `tools()` and `sanitizeSpec()` (`./prompt`, `zod` as an optional peer), the partial-spec parser (`./streaming`), the spec builders (`./builders`) and the Claude skill in `skills/`. The JSON Schema catalog moved from `src/schemas.ts` to `src/spec-schemas.ts`, and `src/schemas.ts` is now the Zod module. The charts module (`./charts`) prints more axis labels as the plot widens. The mock AG-UI agent answers `chart my week`, `chart my month` and `show a dashboard`. `DESIGN.md` follows the current `@google/design.md` schema, which renamed the motion variables (`--sui-motion-fast-duration`, where it was `--sui-motion-duration-fast`) and moved the dark colors into a `dark` group under `colors`.
 
 This doc reads cold. New to the repo: read TL;DR → Quick start → Files to know (and `CLAUDE.md` for conventions). Picking up where we stopped: jump to **Concerns** then **Next steps**.
 
@@ -14,7 +14,7 @@ stream-ui is a JSON-spec → DOM framework with a registry-based extension model
 
 This session shipped the **AG-UI protocol integration** (see `docs/agui-integration-design.md`):
 
-- **Core registry is now self-describing** — `register(kind, renderer, schema?)` + `getSchema()`; all built-ins ship hand-authored JSON Schemas (`src/schemas.ts`).
+- **Core registry is now self-describing** — `register(kind, renderer, schema?)` + `getSchema()`; all built-ins ship hand-authored JSON Schemas (`src/spec-schemas.ts`, which was `src/schemas.ts` until 0.11.0).
 - **`packages/agui` → `@baruch-eric/stream-ui-agui`** — an AG-UI client adapter: event dispatcher (streamed text, `render_ui`/`append_ui` tool routing, CHUNK expansion, MESSAGES_SNAPSHOT), HTTP/SSE connector validated by `@ag-ui/core` schemas, run loop, plus four headless primitives: context readables, frontend tools (auto follow-up runs), `renderAndWait`/HITL (classic tool-result AND first-class interrupt/resume), and a shared-state store (RFC 6902 deltas).
 - **Playground AG-UI demo** at `/agui.html`, driven by a keyword-routed mock agent (`api/agui-core.ts`) speaking schema-valid AG-UI SSE — no API key needed. Works locally (bun server) and on Vercel (`api/agui.ts` + rewrite).
 - **LLM playground fixed**: gateway key alias now applies after parent-`.env` loading; server `error` SSE events propagate instead of being swallowed as "bad SSE payload".
@@ -100,7 +100,7 @@ bun run test -- packages/agui  # adapter tests only
 |---|---|
 | `CLAUDE.md` | Conventions, commands, architecture, workspace-resolution scheme — read first |
 | `docs/agui-integration-design.md` | The event-mapping table + API design the adapter implements |
-| `src/types.ts` ↔ `src/schemas.ts` | Spec union ↔ JSON Schemas — **must stay in sync** |
+| `src/types.ts` ↔ `src/spec-schemas.ts` | Spec union ↔ JSON Schemas — **must stay in sync** |
 | `packages/agui/src/agent.ts` | Run loop; all client→agent data rides the next `RunAgentInput` |
 | `packages/agui/src/events.ts` | AG-UI event → DOM dispatcher (warn-and-skip philosophy) |
 | `api/agui-core.ts` | Mock AG-UI agent (also the executable spec of what servers send) |
