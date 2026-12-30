@@ -2,11 +2,12 @@
  * Run `bun run tokens` to regenerate after changing DESIGN.md. */
 :root {
   --sui-colors-primary: #1f6fc7;
-  --sui-colors-primary-hover: #2c7dd4;
+  --sui-colors-primary-hover: #1a5fab;
   --sui-colors-neutral: #6b7280;
   --sui-colors-success: #26783c;
   --sui-colors-warning: #8d6119;
   --sui-colors-error: #bf3a3a;
+  --sui-colors-error-hover: #a83232;
   --sui-colors-link: #2f6fc7;
   --sui-colors-link-hover: #1f5fb5;
   --sui-colors-on-primary: #ffffff;
@@ -50,6 +51,7 @@
   --sui-components-button-danger-background-color: var(--sui-colors-error);
   --sui-components-button-danger-text-color: var(--sui-colors-on-error);
   --sui-components-button-danger-rounded: var(--sui-rounded-md);
+  --sui-components-button-danger-hover-background-color: var(--sui-colors-error-hover);
   --sui-components-alert-info-background-color: var(--sui-colors-primary);
   --sui-components-alert-success-background-color: var(--sui-colors-success);
   --sui-components-alert-warning-background-color: var(--sui-colors-warning);
@@ -66,6 +68,7 @@
   --sui-colors-success: #66c67a;
   --sui-colors-warning: #e8ba5a;
   --sui-colors-error: #eb7a7a;
+  --sui-colors-error-hover: #f09494;
   --sui-colors-link: #8fb4ff;
   --sui-colors-link-hover: #b0c8ff;
   --sui-colors-on-primary: #0b1116;
@@ -80,6 +83,7 @@
     --sui-colors-success: #66c67a;
     --sui-colors-warning: #e8ba5a;
     --sui-colors-error: #eb7a7a;
+    --sui-colors-error-hover: #f09494;
     --sui-colors-link: #8fb4ff;
     --sui-colors-link-hover: #b0c8ff;
     --sui-colors-on-primary: #0b1116;

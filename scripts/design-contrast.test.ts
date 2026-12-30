@@ -8,6 +8,9 @@ import { readTokens } from './design-to-css'
 // and a badge wears its own color on a tint of that color. Small text needs a
 // contrast ratio of 4.5:1 (WCAG 1.4.3), and both of these are small text.
 //
+// A link is its color on the page, and a button label is its color on the
+// button's fill, which changes under the pointer and the focus.
+//
 // The library does not know the host's colors, so the checks use one plain
 // light page, one plain dark page, and the two stages the playground draws
 // on. A host with unusual colors overrides the tokens and owns its own
@@ -23,6 +26,11 @@ const PAGES = [
   { name: 'the playground ink', theme: 'dark', surface: '#0c0f15', ink: '#ece4d2' },
 ] as const
 const STATUS = ['success', 'warning', 'error'] as const
+/** A button's label on its fill, at rest and under the pointer or the focus. */
+const BUTTONS = [
+  { name: 'primary', text: 'on-primary', fills: ['primary', 'primary-hover'] },
+  { name: 'danger', text: 'on-error', fills: ['error', 'error-hover'] },
+] as const
 /** `.sui-kpi` paints its card with this share of the text color. */
 const CARD_INK_SHARE = 0.04
 
@@ -58,7 +66,9 @@ function colorsFor(theme: 'light' | 'dark'): Record<string, string> {
   const colors = readTokens().colors as Record<string, unknown>
   const source = theme === 'dark' ? (colors.dark as Record<string, unknown>) : colors
   const out: Record<string, string> = {}
-  for (const name of STATUS) out[name] = String(source[name])
+  for (const [name, value] of Object.entries(source)) {
+    if (typeof value === 'string') out[name] = value
+  }
   return out
 }
 
@@ -96,6 +106,27 @@ describe.each(PAGES)('status colors as text on $name', ({ theme, surface, ink })
     for (const under of [page.surface, card]) {
       const tint = mix(color, under, shares.tint)
       expect(contrast(text, tint)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST)
+    }
+  })
+})
+
+describe.each(PAGES)('link text on $name', ({ theme, surface }) => {
+  const colors = colorsFor(theme)
+
+  it.each(['link', 'link-hover'])('%s reads on the page', (name) => {
+    expect(contrast(rgb(colors[name]), rgb(surface))).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST)
+  })
+})
+
+describe.each(['light', 'dark'] as const)('button labels in the %s theme', (theme) => {
+  const colors = colorsFor(theme)
+
+  it.each(BUTTONS)('the $name label reads on its fill', ({ text, fills }) => {
+    for (const fill of fills) {
+      expect(colors[fill], fill).toBeDefined()
+      expect(contrast(rgb(colors[text]), rgb(colors[fill])), fill).toBeGreaterThanOrEqual(
+        MIN_TEXT_CONTRAST,
+      )
     }
   })
 })

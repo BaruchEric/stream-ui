@@ -16,6 +16,21 @@ Import the default styles once at the top of your app (or skip them and style `.
 import '@baruch-eric/stream-ui/styles.css'
 ```
 
+The stylesheet sets heading weights, list markers and link colors itself, so a CSS reset such as Tailwind's does not flatten them.
+
+To recolor the components, set the `--sui-colors-*` variables. Set them on `:root` and the buttons follow. Set them on a container and you must also set the button variables there, because `:root` has already resolved them from its own colors:
+
+```css
+.my-agent-panel {
+  --sui-colors-primary: #2d6a4f;
+  --sui-colors-on-primary: #ffffff;
+  --sui-components-button-primary-background-color: var(--sui-colors-primary);
+  --sui-components-button-primary-text-color: var(--sui-colors-on-primary);
+}
+```
+
+The same holds for the `-hover-background-color` variable of each button and for `button-danger`. A button label keeps its color under the pointer, so pick a hover fill that moves away from it.
+
 ## Usage
 
 ```ts
@@ -62,7 +77,7 @@ Inputs and actions fire `ActionEvent { action, payload? }` through the optional 
 
 A `form` fires `submit:<submitLabel>` unless it has an `action` of its own, which is the name to give it when your code matches on exact action names. A `button` sends its `payload` with the event when it has one.
 
-`markdown` renders headings, paragraphs, bold, italic, inline code, lists and links from a `content` string. It escapes any HTML in the source and drops `javascript:` and `data:` links.
+`markdown` renders headings, paragraphs, bold, italic, inline code, lists and links from a `content` string. It escapes any HTML in the source and drops `javascript:` and `data:` links. A link in it wears `--sui-colors-link`, as the `link` kind does.
 
 ### Charts
 

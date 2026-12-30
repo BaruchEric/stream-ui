@@ -4,11 +4,12 @@ name: Stream UI Default
 description: Default theme for stream-ui — neutral, accessible, agent-friendly.
 colors:
   primary: "#1F6FC7"
-  primary-hover: "#2C7DD4"
+  primary-hover: "#1A5FAB"
   neutral: "#6B7280"
   success: "#26783C"
   warning: "#8D6119"
   error: "#BF3A3A"
+  error-hover: "#A83232"
   link: "#2F6FC7"
   link-hover: "#1F5FB5"
   on-primary: "#FFFFFF"
@@ -20,6 +21,7 @@ colors:
     success: "#66C67A"
     warning: "#E8BA5A"
     error: "#EB7A7A"
+    error-hover: "#F09494"
     link: "#8FB4FF"
     link-hover: "#B0C8FF"
     on-primary: "#0B1116"
@@ -81,6 +83,8 @@ components:
     backgroundColor: "{colors.error}"
     textColor: "{colors.on-error}"
     rounded: "{rounded.md}"
+  button-danger-hover:
+    backgroundColor: "{colors.error-hover}"
   alert-info:
     backgroundColor: "{colors.primary}"
   alert-success:
@@ -117,6 +121,12 @@ by hex. The palette is deliberately small so component variants map cleanly.
 ## Colors
 
 - **primary** — primary action buttons, focus rings, link base color.
+- **primary-hover / error-hover** — the fill of a primary or danger button
+  under the pointer or the focus. The label stays the same color, so the fill
+  moves away from it: darker in the light theme, lighter in the dark one. Each
+  label must reach 4.5:1 on both of its fills.
+- **link / link-hover** — the `link` kind and a link inside `markdown`. Both
+  must reach 4.5:1 on a plain page.
 - **success / warning / error** — status communication in alerts and badges.
   Each one is also a text color: a KPI delta wears success or error, and a
   badge wears its own color. So each must reach 4.5:1 on a plain page and on a
@@ -199,6 +209,7 @@ copy playful"), honor the prompt.
 Component tokens map to stream-ui's built-in kinds. Variants (hover, pressed,
 disabled) are expressed as sibling entries with a related key name —
 `button-primary` and `button-primary-hover` rather than nested states.
+`button-danger` has its `button-danger-hover` the same way.
 
 Valid component properties in this theme: `backgroundColor`, `textColor`,
 `rounded`.

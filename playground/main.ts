@@ -455,13 +455,13 @@ async function doLogout(): Promise<void> {
 // alongside the :root block.
 const HERITAGE_OVERRIDES: Record<string, string> = {
   '--sui-colors-primary': '#b8422e',
-  '--sui-colors-primary-hover': '#cb4f37',
+  '--sui-colors-primary-hover': '#a03724',
   '--sui-colors-link': '#b8422e',
-  '--sui-colors-link-hover': '#cb4f37',
+  '--sui-colors-link-hover': '#a03724',
   '--sui-colors-on-primary': '#f7f5f2',
   '--sui-components-button-primary-background-color': '#b8422e',
   '--sui-components-button-primary-text-color': '#f7f5f2',
-  '--sui-components-button-primary-hover-background-color': '#cb4f37',
+  '--sui-components-button-primary-hover-background-color': '#a03724',
 }
 
 function applyTheme(theme: ThemePreset): void {

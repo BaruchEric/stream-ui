@@ -54,6 +54,15 @@ describe('design-to-css generator', () => {
     )
   })
 
+  it('emits a hover fill for both button variants', () => {
+    expect(out).toContain(
+      '--sui-components-button-primary-hover-background-color: var(--sui-colors-primary-hover);',
+    )
+    expect(out).toContain(
+      '--sui-components-button-danger-hover-background-color: var(--sui-colors-error-hover);',
+    )
+  })
+
   it('emits the dark color group as both class and prefers-color-scheme media query', () => {
     expect(out).toContain('.sui-theme-dark {')
     expect(out).toContain('@media (prefers-color-scheme: dark) {')
