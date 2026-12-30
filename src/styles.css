@@ -19,6 +19,7 @@
 .sui-heading {
   margin: 0;
   line-height: 1.2;
+  font-weight: 700;
 }
 .sui-heading-1 {
   font-size: 1.75rem;
@@ -44,6 +45,87 @@
 }
 
 .sui-code {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  background: rgba(127, 127, 127, 0.15);
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.25rem;
+  font-size: 0.875em;
+}
+
+/* ─── markdown ─────────────────────────────────────────────────── */
+
+/* Every tag the markdown renderer writes gets its look here. A host's CSS
+ * reset takes the browser's heading sizes, list markers and link color, and
+ * the block would read as one run of body text. `styles.test.ts` fails when
+ * the renderer writes a tag this section does not cover. */
+
+.sui-markdown {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sui-markdown h1,
+.sui-markdown h2,
+.sui-markdown h3,
+.sui-markdown h4,
+.sui-markdown h5,
+.sui-markdown h6 {
+  margin: 0;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.sui-markdown h1 {
+  font-size: 1.75rem;
+}
+.sui-markdown h2 {
+  font-size: 1.4rem;
+}
+.sui-markdown h3 {
+  font-size: 1.15rem;
+}
+.sui-markdown h4 {
+  font-size: 1rem;
+}
+.sui-markdown h5 {
+  font-size: 0.9rem;
+}
+.sui-markdown h6 {
+  font-size: 0.85rem;
+}
+
+.sui-markdown p,
+.sui-markdown ul,
+.sui-markdown ol {
+  margin: 0;
+}
+
+.sui-markdown ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.sui-markdown ol {
+  list-style: decimal;
+  padding-left: 1.75rem;
+}
+
+.sui-markdown a {
+  color: var(--sui-colors-link, rgb(100, 150, 255));
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.sui-markdown a:hover {
+  color: var(--sui-colors-link-hover, rgb(130, 175, 255));
+}
+
+.sui-markdown strong {
+  font-weight: 700;
+}
+.sui-markdown em {
+  font-style: italic;
+}
+
+.sui-markdown code {
   font-family: ui-monospace, SFMono-Regular, monospace;
   background: rgba(127, 127, 127, 0.15);
   padding: 0.1rem 0.4rem;
@@ -78,6 +160,7 @@
 .sui-card h3 {
   margin: 0;
   font-size: 1rem;
+  font-weight: 700;
 }
 
 .sui-card > p {
@@ -244,6 +327,13 @@
 .sui-list {
   margin: 0;
   padding-left: 1.25rem;
+  list-style: disc;
+}
+
+/* A number and its dot are wider than a bullet. */
+ol.sui-list {
+  list-style: decimal;
+  padding-left: 1.75rem;
 }
 
 .sui-table {
@@ -374,7 +464,7 @@
 }
 .sui-button-danger:hover,
 .sui-button-danger:focus {
-  background: rgb(235, 105, 105);
+  background: var(--sui-components-button-danger-hover-background-color, rgb(235, 105, 105));
 }
 
 .sui-link {

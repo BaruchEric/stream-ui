@@ -149,7 +149,9 @@ header::after {
   gap: 0.45rem;
 }
 
-h1 {
+/* The masthead's own h1 and code. :where keeps the selectors as light as a
+ * bare tag, and :not keeps them off what an agent draws on the stage. */
+h1:where(:not(.stage *)) {
   margin: 0;
   font-family: var(--font-display);
   font-style: italic;
@@ -165,7 +167,7 @@ h1 {
   max-width: 100%;
 }
 
-h1::before {
+h1:where(:not(.stage *))::before {
   content: "◆";
   position: absolute;
   left: -1.4rem;
@@ -203,7 +205,7 @@ header a:hover,
   color: var(--bone-100);
 }
 
-code {
+code:where(:not(.stage *)) {
   font-family: var(--font-mono);
   font-size: 0.78rem;
   background: var(--ink-600);
