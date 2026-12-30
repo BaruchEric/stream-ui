@@ -140,6 +140,15 @@ function Chat() {
 `<StreamSpec>` owns a single container div; calls to the imperative
 handle mutate it in place without remounting React.
 
+The server answers a `render_ui` or `append_ui` tool call before the page
+draws the spec. When a renderer throws on one, `useStreamChat` reads the rest
+of the reply and then sends one user message of the form
+`render_ui -> failed: the "bar-chart" spec could not be drawn: <reason>`, so
+the model can send the spec again. Tell the model in the system prompt that
+this line comes from the page and not from the user. If the second reply
+cannot be drawn either, `chat.error` says so. With the AG-UI adapter the
+failure goes back as the tool result `{ ok: false, error }` instead.
+
 ## Custom kinds
 
 Every renderer is `(spec, onAction?) => HTMLElement`. Register at runtime:
