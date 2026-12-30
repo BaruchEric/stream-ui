@@ -6,9 +6,9 @@ colors:
   primary: "#1F6FC7"
   primary-hover: "#2C7DD4"
   neutral: "#6B7280"
-  success: "#2E8F48"
-  warning: "#B17A20"
-  error: "#C43D3D"
+  success: "#26783C"
+  warning: "#8D6119"
+  error: "#BF3A3A"
   link: "#2F6FC7"
   link-hover: "#1F5FB5"
   on-primary: "#FFFFFF"
@@ -118,6 +118,9 @@ by hex. The palette is deliberately small so component variants map cleanly.
 
 - **primary** — primary action buttons, focus rings, link base color.
 - **success / warning / error** — status communication in alerts and badges.
+  Each one is also a text color: a KPI delta wears success or error, and a
+  badge wears its own color. So each must reach 4.5:1 on a plain page and on a
+  KPI card, in both themes. `scripts/design-contrast.test.ts` checks it.
 - **neutral** — borders, dividers, table stripes. The raw CSS currently applies
   neutral via low-alpha grey so it adapts to both light and dark backgrounds.
 
