@@ -80,7 +80,18 @@ describe('the stylesheet without the browser defaults', () => {
 
   it('gives a heading and a card title their weight', () => {
     expect(declared('.sui-heading', 'font-weight')).toBeDefined()
-    expect(declared('.sui-card h3', 'font-weight')).toBeDefined()
+    expect(declared('.sui-card > h3', 'font-weight')).toBeDefined()
+  })
+
+  // A card holds other components. A rule that reached every h3 inside one
+  // gave a markdown heading in a card the card title's size.
+  it('lets no component rule reach by descent a tag the markdown renderer writes', () => {
+    const tags = Object.keys(RESET_TAKES).join('|')
+    const reaching = [...css.matchAll(/([^{}]+)\{/g)]
+      .flatMap(([, selectors]) => selectors.split(',').map((s) => s.trim().replace(/\s+/g, ' ')))
+      .filter((selector) => !selector.startsWith('.sui-markdown '))
+      .filter((selector) => new RegExp(`^\\.sui-[\\w-]+ (?:${tags})\\b`).test(selector))
+    expect(reaching).toEqual([])
   })
 
   it('gives a list its markers', () => {

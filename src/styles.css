@@ -157,7 +157,8 @@
   padding: 0.75rem 1rem;
 }
 
-.sui-card h3 {
+/* The card's own title. A heading deeper in the card keeps its own size. */
+.sui-card > h3 {
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
