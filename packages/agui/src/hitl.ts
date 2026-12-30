@@ -17,6 +17,12 @@ export type RenderAndWaitOptions = {
   signal?: AbortSignal
   /** 'append' (default) adds below existing UI; 'replace' clears it first. */
   mode?: 'append' | 'replace'
+  /**
+   * Reject with `UnknownKindError`, and draw nothing, when the spec names a
+   * kind nobody registered. Without it the page shows a fallback note that
+   * may leave the user nothing to click.
+   */
+  strict?: boolean
 }
 
 export function renderAndWait(
@@ -41,7 +47,8 @@ export function renderAndWait(
       settled = true
       resolve(event)
     }
-    if (options.mode === 'replace') render(spec, container, onAction)
-    else append(spec, container, onAction)
+    const renderOptions = { strict: options.strict }
+    if (options.mode === 'replace') render(spec, container, onAction, renderOptions)
+    else append(spec, container, onAction, renderOptions)
   })
 }

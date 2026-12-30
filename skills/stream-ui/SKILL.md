@@ -44,6 +44,9 @@ Three separable concerns:
    kinds via `register('my-kind', myRenderer)`.
 3. **Dispatch** — `render(spec, container, onAction?)` and
    `append(spec, container, onAction?)` are the high-level entry points.
+   A kind nobody registered draws a fallback note. Pass `{ strict: true }`
+   as a fourth argument to get an `UnknownKindError` instead, thrown before
+   the container changes, when you can hand the error back to the agent.
 
 ## Component kinds
 
@@ -141,13 +144,16 @@ function Chat() {
 handle mutate it in place without remounting React.
 
 The server answers a `render_ui` or `append_ui` tool call before the page
-draws the spec. When a renderer throws on one, `useStreamChat` reads the rest
-of the reply and then sends one user message of the form
+draws the spec. When a renderer throws on one, or the spec names a kind the
+page has not registered, `useStreamChat` reads the rest of the reply and then
+sends one user message of the form
 `render_ui -> failed: the "bar-chart" spec could not be drawn: <reason>`, so
-the model can send the spec again. Tell the model in the system prompt that
-this line comes from the page and not from the user. If the second reply
-cannot be drawn either, `chat.error` says so. With the AG-UI adapter the
-failure goes back as the tool result `{ ok: false, error }` instead.
+the model can send the spec again. For an unknown kind the reason lists the
+kinds that exist. Tell the model in the system prompt that this line comes
+from the page and not from the user. The second reply is the last try: an
+unknown kind in it draws the fallback note, and a renderer that throws again
+puts a sentence in `chat.error`. With the AG-UI adapter the failure goes back
+as the tool result `{ ok: false, error }` instead.
 
 ## Custom kinds
 

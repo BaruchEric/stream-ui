@@ -10,14 +10,16 @@
  * use stream-ui without ever touching the registry if you want.
  *
  * To extend: `register('my-kind', myRenderer)`.
- * To dispatch: `render(spec, container, onAction?)`.
+ * To dispatch: `render(spec, container, onAction?)`. Pass `{ strict: true }` as a
+ * fourth argument to get an `UnknownKindError` for a kind nobody registered,
+ * where the default is a fallback note on the page.
  * To list available kinds (e.g. for an agent's tool schema): `listKinds()`.
  */
 
 import { builtins } from './components'
 import { createElement, register } from './registry'
 import { BUILTIN_SCHEMAS } from './spec-schemas'
-import type { ActionHandler, AnySpec, ComponentSpec, Renderer } from './types'
+import type { ActionHandler, AnySpec, ComponentSpec, Renderer, RenderOptions } from './types'
 import { BUILTIN_KINDS } from './types'
 
 // Auto-register every built-in on module load. Consumers can call
@@ -37,6 +39,7 @@ export {
   hasKind,
   listKinds,
   register,
+  UnknownKindError,
   unregister,
 } from './registry'
 export { safeHref, safeImageSrc } from './safe-url'
@@ -57,6 +60,7 @@ export type {
   InputFormat,
   InputType,
   Renderer,
+  RenderOptions,
   SelectOption,
   SpecOf,
   SpecSchema,
@@ -130,13 +134,16 @@ function restorePreserved(container: HTMLElement, preserved: PreservedFocus): vo
   }
 }
 
+// Both build the element before they touch the container, so a renderer
+// that throws, or an unknown kind under `strict`, leaves the page as it was.
 export function render(
   spec: ComponentSpec | AnySpec,
   container: HTMLElement,
   onAction?: ActionHandler,
+  options?: RenderOptions,
 ): void {
   const preserved = capturePreservable(container)
-  container.replaceChildren(createElement(spec, onAction))
+  container.replaceChildren(createElement(spec, onAction, options))
   if (preserved) restorePreserved(container, preserved)
 }
 
@@ -144,8 +151,9 @@ export function append(
   spec: ComponentSpec | AnySpec,
   container: HTMLElement,
   onAction?: ActionHandler,
+  options?: RenderOptions,
 ): void {
-  container.appendChild(createElement(spec, onAction))
+  container.appendChild(createElement(spec, onAction, options))
 }
 
 export function clear(container: HTMLElement): void {

@@ -429,6 +429,43 @@ describe('a render the page could not draw', () => {
     expect(container.children).toHaveLength(0)
   })
 
+  it('sends a failed tool result for a kind that does not exist', () => {
+    const { container, feed, warn, onToolResultMessage, onRenderFailure } = failingSetup()
+    feed(call('t1', 'render_ui', '{"spec":{"kind":"gauge","value":3}}'))
+
+    const { content } = sentResult(onToolResultMessage)
+    expect(content.ok).toBe(false)
+    expect(content.error).toContain('unknown component kind "gauge"')
+    expect(content.error).toMatch(/Kinds that exist: .*\bcard\b/)
+    expect(onRenderFailure).toHaveBeenCalledWith('render_ui', 't1', content.error)
+    expect(warn).toHaveBeenCalled()
+    expect(container.children).toHaveLength(0)
+  })
+
+  it('keeps what was on screen when a nested kind does not exist', () => {
+    const { container, feed, onToolResultMessage } = failingSetup()
+    feed(call('t1', 'render_ui', '{"spec":{"kind":"text","content":"still here"}}'))
+    onToolResultMessage.mockClear()
+    feed(call('t2', 'render_ui', '{"spec":{"kind":"card","children":[{"kind":"gauge"}]}}'))
+
+    const { content } = sentResult(onToolResultMessage)
+    expect(content.ok).toBe(false)
+    expect(content.error).toContain('card')
+    expect(content.error).toContain('"gauge"')
+    expect(container.textContent).toBe('still here')
+    expect(container.querySelector('.sui-unknown')).toBeNull()
+  })
+
+  it('adds nothing when an append_ui names a kind that does not exist', () => {
+    const { container, feed, onToolResultMessage, onRenderFailure } = failingSetup()
+    feed(call('t1', 'append_ui', '{"spec":{"kind":"gauge"}}'))
+
+    const { content } = sentResult(onToolResultMessage)
+    expect(content.ok).toBe(false)
+    expect(onRenderFailure).toHaveBeenCalledWith('append_ui', 't1', content.error)
+    expect(container.children).toHaveLength(0)
+  })
+
   it('still answers ok for a spec it drew, and reports no failure', () => {
     const { feed, onToolResultMessage, onRenderFailure } = failingSetup()
     feed(call('t1', 'render_ui', '{"spec":{"kind":"text","content":"fine"}}'))

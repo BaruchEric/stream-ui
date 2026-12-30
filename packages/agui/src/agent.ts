@@ -162,7 +162,11 @@ export function createAguiAgent(options: AguiAgentOptions) {
     }
     const controller = new AbortController()
     hitlWaits.set(toolCallId, controller)
-    renderAndWait(spec, options.container, { signal: controller.signal, mode: tool.mode }).then(
+    renderAndWait(spec, options.container, {
+      signal: controller.signal,
+      mode: tool.mode,
+      strict: true,
+    }).then(
       (action) => {
         hitlWaits.delete(toolCallId)
         const interruptId = interruptByToolCall.get(toolCallId)
@@ -178,8 +182,9 @@ export function createAguiAgent(options: AguiAgentOptions) {
       (error: unknown) => {
         hitlWaits.delete(toolCallId)
         if (error instanceof RunCancelledError) return // cancelled: nothing to send back
-        // A renderer threw, so there is nothing on screen to click. The
-        // rejection lands before the run reads its next event.
+        // A renderer threw, or the spec named a kind nobody registered, so
+        // there is nothing on screen to click. The rejection lands before
+        // the run reads its next event.
         fail(describeRenderError(spec, error))
       },
     )

@@ -1,4 +1,4 @@
-import { type ActionEvent, register, unregister } from '@baruch-eric/stream-ui'
+import { type ActionEvent, register, UnknownKindError, unregister } from '@baruch-eric/stream-ui'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { RunCancelledError, renderAndWait } from './hitl'
 
@@ -91,5 +91,19 @@ describe('renderAndWait', () => {
     } finally {
       unregister('boom')
     }
+  })
+
+  it('with strict, rejects when the spec names a kind that does not exist', async () => {
+    const container = makeContainer()
+    const spec = { kind: 'row', children: [{ kind: 'gauge' }] }
+    const pending = renderAndWait(spec, container, { strict: true })
+    await expect(pending).rejects.toBeInstanceOf(UnknownKindError)
+    expect(container.children).toHaveLength(0)
+  })
+
+  it('without strict, draws the fallback note for a kind that does not exist', () => {
+    const container = makeContainer()
+    void renderAndWait({ kind: 'gauge' }, container)
+    expect(container.querySelector('.sui-unknown')?.textContent).toContain('gauge')
   })
 })

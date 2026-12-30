@@ -62,8 +62,9 @@ rejects with `RunCancelledError` on abort.
 
 ## When a spec cannot be drawn
 
-A `render_ui` or `append_ui` call with no usable spec, or one whose renderer
-throws, leaves the page as it was. The agent gets the tool result
+A `render_ui` or `append_ui` call with no usable spec, with a kind nobody
+registered, or with a renderer that throws, leaves the page as it was. The
+agent gets the tool result
 `{"ok":false,"error":"the \"bar-chart\" spec could not be drawn: ..."}` and
 another run, so it can send a corrected spec. `maxToolRounds` (default 8) caps
 those runs.
@@ -78,8 +79,12 @@ out with the run their answer starts. `onRenderFailure(name, toolCallId, error)`
 tells the app, for example to show that a reply is being redone. The
 `RenderFailure` type describes the result.
 
-An unknown kind is not a failure. The renderer draws its "unknown component"
-note and the call answers `{"ok":true}`.
+A kind nobody registered counts at any depth of the spec, and so does a
+nested spec with no `kind`. The error names the kind and lists the ones the
+page has: `unknown component kind "gauge". Kinds that exist: alert, badge, ...`.
+The adapter draws with the core's `strict` option to get this. `renderAndWait`
+called on its own keeps the core default, a fallback note on the page, unless
+you pass `strict: true`.
 
 ## Transport
 

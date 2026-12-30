@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { append, clear, render } from './index'
+import { append, clear, createElement, render, UnknownKindError } from './index'
 
 describe('render / append / clear', () => {
   let container: HTMLElement
@@ -114,5 +114,100 @@ describe('render — focus preservation', () => {
     render({ kind: 'input', name: 'q', label: 'Q' }, container)
     expect(document.activeElement).toBe(outside)
     outside.remove()
+  })
+})
+
+describe('an unknown kind', () => {
+  let container: HTMLElement
+
+  beforeEach(() => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    render({ kind: 'text', content: 'still here' }, container)
+  })
+
+  afterEach(() => {
+    container.remove()
+  })
+
+  /** The error a strict call throws, or a failed test when it throws none. */
+  function thrownBy(run: () => unknown): UnknownKindError {
+    try {
+      run()
+    } catch (error) {
+      if (error instanceof UnknownKindError) return error
+      throw error
+    }
+    throw new Error('expected an UnknownKindError')
+  }
+
+  it('draws the fallback note without strict', () => {
+    render({ kind: 'gauge', value: 3 }, container)
+    expect(container.querySelector('.sui-unknown')?.textContent).toContain('gauge')
+  })
+
+  it('throws with strict and leaves the container as it was', () => {
+    const error = thrownBy(() =>
+      render({ kind: 'gauge', value: 3 }, container, undefined, { strict: true }),
+    )
+    expect(error.kinds).toEqual(['gauge'])
+    expect(error.message).toContain('unknown component kind "gauge"')
+    expect(container.textContent).toBe('still here')
+  })
+
+  it('finds an unknown kind nested inside a known one', () => {
+    const spec = { kind: 'card', children: [{ kind: 'text', content: 'ok' }, { kind: 'gauge' }] }
+    const error = thrownBy(() => render(spec, container, undefined, { strict: true }))
+    expect(error.kinds).toEqual(['gauge'])
+    expect(container.textContent).toBe('still here')
+  })
+
+  it('names each unknown kind once, in the order it met them', () => {
+    const spec = {
+      kind: 'stack',
+      children: [{ kind: 'gauge' }, { kind: 'dial' }, { kind: 'gauge' }],
+    }
+    const error = thrownBy(() => render(spec, container, undefined, { strict: true }))
+    expect(error.kinds).toEqual(['gauge', 'dial'])
+    expect(error.message).toContain('unknown component kinds "gauge", "dial"')
+  })
+
+  it('lists the kinds that exist', () => {
+    const error = thrownBy(() => render({ kind: 'gauge' }, container, undefined, { strict: true }))
+    expect(error.message).toMatch(/Kinds that exist: .*\bbadge\b.*\bcard\b/)
+  })
+
+  it('reports a nested spec with no kind', () => {
+    const spec = { kind: 'stack', children: [{ content: 'who am I' }] }
+    const error = thrownBy(() => render(spec, container, undefined, { strict: true }))
+    expect(error.kinds).toEqual([])
+    expect(error.message).toContain('a spec with no "kind"')
+  })
+
+  it('adds nothing on a strict append', () => {
+    expect(() => append({ kind: 'gauge' }, container, undefined, { strict: true })).toThrow(
+      UnknownKindError,
+    )
+    expect(container.children).toHaveLength(1)
+  })
+
+  it('builds no element on a strict createElement', () => {
+    expect(() => createElement({ kind: 'gauge' }, undefined, { strict: true })).toThrow(
+      UnknownKindError,
+    )
+  })
+
+  it('draws a spec whose kinds all exist, with strict', () => {
+    const spec = { kind: 'card', children: [{ kind: 'text', content: 'fine' }] }
+    render(spec, container, undefined, { strict: true })
+    expect(container.textContent).toBe('fine')
+  })
+
+  it('does not count an unknown kind from an earlier call', () => {
+    render({ kind: 'gauge' }, container)
+    expect(() =>
+      render({ kind: 'text', content: 'fine' }, container, undefined, { strict: true }),
+    ).not.toThrow()
+    expect(container.textContent).toBe('fine')
   })
 })

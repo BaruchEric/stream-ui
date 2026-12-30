@@ -287,6 +287,44 @@ describe('a render the page could not draw', () => {
     )
   })
 
+  it('runs again when a render names a kind that does not exist', async () => {
+    const unknownKind = runWrap(toolCall('t1', 'render_ui', { spec: { kind: 'gauge', value: 3 } }))
+    const { source, inputs } = recordedSource([unknownKind, goodRender])
+    const container = makeContainer()
+    const agent = createAguiAgent({ container, source, warn: vi.fn() })
+    await agent.sendMessage('show my week')
+
+    expect(inputs).toHaveLength(2)
+    expect(toolResults(inputs[1]).t1).toMatchObject({ ok: false })
+    expect(JSON.stringify(toolResults(inputs[1]).t1)).toContain('gauge')
+    expect(container.textContent).toBe('fixed')
+  })
+
+  it('reports a human-in-the-loop spec that names a kind that does not exist', async () => {
+    const { source, inputs } = recordedSource([
+      runWrap(toolCall('t1', 'confirm_order', { item: 'SSD' })),
+      runWrap([]),
+    ])
+    const container = makeContainer()
+    const onRenderFailure = vi.fn()
+    const agent = createAguiAgent({ container, source, onRenderFailure, warn: vi.fn() })
+    agent.registerHitlTool('confirm_order', noSchema, () => ({
+      kind: 'row',
+      children: [{ kind: 'approve-button', label: 'Yes' }],
+    }))
+    await agent.sendMessage('order an SSD')
+
+    expect(inputs).toHaveLength(2)
+    expect(toolResults(inputs[1]).t1).toMatchObject({ ok: false })
+    expect(JSON.stringify(toolResults(inputs[1]).t1)).toContain('approve-button')
+    expect(onRenderFailure).toHaveBeenCalledWith(
+      'confirm_order',
+      't1',
+      expect.stringContaining('approve-button'),
+    )
+    expect(container.children).toHaveLength(0)
+  })
+
   it('reports a human-in-the-loop tool whose argsToSpec throws', async () => {
     const { source, inputs } = recordedSource([
       runWrap(toolCall('t1', 'confirm_order', {})),

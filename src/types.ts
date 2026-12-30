@@ -140,6 +140,16 @@ export type SpecSchema = Record<string, unknown>
 // fully renderable. The agent treats every spec as JSON anyway.
 export type AnySpec = { kind: string; [key: string]: unknown }
 
+/** How `createElement`, `render` and `append` treat a kind with no renderer. */
+export type RenderOptions = {
+  /**
+   * Throw `UnknownKindError` when the spec, or a spec nested in it, names a
+   * kind with no renderer. `render` and `append` then leave the container as
+   * it was. Without it an unknown kind draws a fallback note in its place.
+   */
+  strict?: boolean
+}
+
 // ─── renderer signature ─────────────────────────────────────────────────
 // A renderer takes a spec and an optional action callback, returns a DOM
 // element. That's it. No global state, no framework lifecycle — call them

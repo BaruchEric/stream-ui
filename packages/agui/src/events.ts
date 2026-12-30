@@ -15,8 +15,9 @@ import { APPEND_TOOL, RENDER_TOOL } from './schema'
 // events one at a time (transport-agnostic: feed it from SSE, a recording,
 // or any observable). It never throws on agent output. Unknown event types
 // are warn-and-skip. A render_ui or append_ui call it cannot draw (no usable
-// spec, or a renderer that throws) gets a warning and a failed tool result,
-// so the agent learns of it and can send a corrected spec.
+// spec, a kind nobody registered, or a renderer that throws) gets a warning
+// and a failed tool result, so the agent learns of it and can send a
+// corrected spec.
 
 export type AguiEvent = { type: string; [key: string]: unknown }
 
@@ -77,6 +78,8 @@ type SnapshotMessage = {
   toolCalls?: Array<{ id: string; function: { name: string; arguments: string } }>
 }
 
+const STRICT = { strict: true }
+
 const NO_SPEC = 'the call carried no usable spec: "spec" must be a JSON object with a string "kind"'
 
 function isSpec(value: unknown): value is AnySpec {
@@ -95,7 +98,7 @@ export function toolResultMessage(toolCallId: string, content: string): ToolResu
 /** What a tool result says when the page could not draw the spec. */
 export type RenderFailure = { ok: false; error: string }
 
-/** Words the agent can act on for a spec whose renderer threw. */
+/** Words the agent can act on for a spec whose renderer threw, or that names an unknown kind. */
 export function describeRenderError(spec: AnySpec, error: unknown): string {
   const reason = error instanceof Error ? error.message : String(error)
   return `the "${spec.kind}" spec could not be drawn: ${reason}`
@@ -179,9 +182,11 @@ export function createDispatcher(options: DispatcherOptions) {
       }
       // render() and append() build the element before they touch the
       // container, so a renderer that throws leaves the page as it was.
+      // `strict` makes a kind nobody registered throw too: the agent can
+      // send a kind that exists, and a fallback note on the page cannot.
       try {
-        if (name === RENDER_TOOL) render(spec, options.container, options.onAction)
-        else append(spec, options.container, options.onAction)
+        if (name === RENDER_TOOL) render(spec, options.container, options.onAction, STRICT)
+        else append(spec, options.container, options.onAction, STRICT)
       } catch (error) {
         failRender(name, toolCallId, describeRenderError(spec, error))
         return
