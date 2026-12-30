@@ -1,4 +1,4 @@
-import type { ActionEvent } from '@baruch-eric/stream-ui'
+import { type ActionEvent, register, unregister } from '@baruch-eric/stream-ui'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { RunCancelledError, renderAndWait } from './hitl'
 
@@ -76,5 +76,20 @@ describe('renderAndWait', () => {
     container.querySelector('button')?.click()
     const event = await pending
     expect(event.payload).toMatchObject({ qty: '3' })
+  })
+
+  it('rejects with the renderer error, not a cancel, when the spec cannot be drawn', async () => {
+    register('boom', () => {
+      throw new Error('no data to plot')
+    })
+    try {
+      const container = makeContainer()
+      const pending = renderAndWait({ kind: 'boom' }, container)
+      await expect(pending).rejects.toThrow('no data to plot')
+      await expect(pending).rejects.not.toBeInstanceOf(RunCancelledError)
+      expect(container.children).toHaveLength(0)
+    } finally {
+      unregister('boom')
+    }
   })
 })

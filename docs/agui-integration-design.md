@@ -86,8 +86,8 @@ Tool-call routing at TOOL_CALL_END, in precedence order:
 
 | Tool name | Action |
 |---|---|
-| `render_ui` / `append_ui` (designated render tools) | `render(args.spec, container)` / `append(...)`; tool result `{ok:true}` queued |
-| registered HITL tool | render its spec via renderAndWait; **hold** result until user acts |
+| `render_ui` / `append_ui` (designated render tools) | `render(args.spec, container)` / `append(...)`; tool result `{ok:true}` queued. No usable spec, or a renderer that throws: tool result `{ok:false,error}` and a follow-up run |
+| registered HITL tool | render its spec via renderAndWait; **hold** result until user acts. A spec that cannot be drawn: `{ok:false,error}` as the tool result, or a `cancelled` resume entry in interrupt mode, and a follow-up run |
 | registered frontend tool | run handler; queue result as `role:"tool"` message; auto-run next turn |
 | matches a registered kind (opt-in `kindsAsTools`) | treat args as the spec; render |
 | anything else | `onUnhandledToolCall` callback |
@@ -102,6 +102,9 @@ resume?}`.
   JSON.stringify(event)}` (or a `resume` entry in interrupt mode). Otherwise → a user message
   with the JSON-stringified ActionEvent (default mapper overridable via `actionToMessage`).
 - **Frontend tool result** → `role:"tool"` message referencing `toolCallId`, then auto-run.
+- **Failed render** → `role:"tool"` message `{ok:false,error}`, then auto-run so the agent can
+  send a corrected spec. The auto-run waits while a HITL hold or an interrupt is open, and
+  `maxToolRounds` caps it.
 - **Readables** → `context: [{description, value: JSON.stringify(get())}]`, snapshotted per run.
 - **Shared state** → `state` field carries the full store on every run; `store.set()` is
   local-only until the next run (matches reference semantics).

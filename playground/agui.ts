@@ -50,6 +50,9 @@ const agent = createAguiAgent({
     if (event.type === EventType.RUN_FINISHED) setStatus('idle')
   },
   onError: (message) => setStatus(message, true),
+  // The agent hears of the failure and gets another run. This line is for
+  // the person watching the page.
+  onRenderFailure: (_name, _toolCallId, error) => setStatus(`asking the agent again: ${error}`),
 })
 
 // Shared state → live inspector panel.

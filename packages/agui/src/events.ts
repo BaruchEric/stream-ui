@@ -13,9 +13,10 @@ import { APPEND_TOOL, RENDER_TOOL } from './schema'
 // ─── AG-UI event → stream-ui dispatch ────────────────────────────────────
 // One dispatcher per run target. `handle` consumes already-parsed AG-UI
 // events one at a time (transport-agnostic: feed it from SSE, a recording,
-// or any observable). It never throws on agent output — malformed specs,
-// args, and unknown event types are warn-and-skip, matching the core
-// renderer's unknown-kind behavior.
+// or any observable). It never throws on agent output. Unknown event types
+// are warn-and-skip. A render_ui or append_ui call it cannot draw (no usable
+// spec, or a renderer that throws) gets a warning and a failed tool result,
+// so the agent learns of it and can send a corrected spec.
 
 export type AguiEvent = { type: string; [key: string]: unknown }
 
@@ -44,6 +45,12 @@ export type DispatcherOptions = {
   routeToolCall?: (name: string, args: unknown, toolCallId: string) => boolean
   /** A tool result to feed back to the agent on the next run. */
   onToolResultMessage?: (message: ToolResultMessage) => void
+  /**
+   * A render_ui or append_ui call the dispatcher could not draw. The failed
+   * tool result has already gone to `onToolResultMessage`; `error` is the
+   * text the agent will read.
+   */
+  onRenderFailure?: (name: string, toolCallId: string, error: string) => void
   /** A completed assistant text message (for run-input history). */
   onTextMessage?: (message: { id: string; content: string }) => void
   /** A completed assistant tool-call message (for run-input history). */
@@ -70,6 +77,8 @@ type SnapshotMessage = {
   toolCalls?: Array<{ id: string; function: { name: string; arguments: string } }>
 }
 
+const NO_SPEC = 'the call carried no usable spec: "spec" must be a JSON object with a string "kind"'
+
 function isSpec(value: unknown): value is AnySpec {
   return (
     typeof value === 'object' &&
@@ -81,6 +90,15 @@ function isSpec(value: unknown): value is AnySpec {
 /** The adapter's tool-result message convention (shared with agent.ts). */
 export function toolResultMessage(toolCallId: string, content: string): ToolResultMessage {
   return { id: `result-${toolCallId}`, role: 'tool', toolCallId, content }
+}
+
+/** What a tool result says when the page could not draw the spec. */
+export type RenderFailure = { ok: false; error: string }
+
+/** Words the agent can act on for a spec whose renderer threw. */
+export function describeRenderError(spec: AnySpec, error: unknown): string {
+  const reason = error instanceof Error ? error.message : String(error)
+  return `the "${spec.kind}" spec could not be drawn: ${reason}`
 }
 
 export function createDispatcher(options: DispatcherOptions) {
@@ -145,15 +163,29 @@ export function createDispatcher(options: DispatcherOptions) {
     }
   }
 
+  function failRender(name: string, toolCallId: string, error: string): void {
+    warn(`[stream-ui-agui] ${name} call ${toolCallId} failed: ${error}`)
+    const failure: RenderFailure = { ok: false, error }
+    options.onToolResultMessage?.(toolResultMessage(toolCallId, JSON.stringify(failure)))
+    options.onRenderFailure?.(name, toolCallId, error)
+  }
+
   function routeToolCall(name: string, args: unknown, toolCallId: string): void {
     if (name === RENDER_TOOL || name === APPEND_TOOL) {
       const spec = (args as { spec?: unknown })?.spec
       if (!isSpec(spec)) {
-        warn(`[stream-ui-agui] ${name} call ${toolCallId} carried no usable spec`)
+        failRender(name, toolCallId, NO_SPEC)
         return
       }
-      if (name === RENDER_TOOL) render(spec, options.container, options.onAction)
-      else append(spec, options.container, options.onAction)
+      // render() and append() build the element before they touch the
+      // container, so a renderer that throws leaves the page as it was.
+      try {
+        if (name === RENDER_TOOL) render(spec, options.container, options.onAction)
+        else append(spec, options.container, options.onAction)
+      } catch (error) {
+        failRender(name, toolCallId, describeRenderError(spec, error))
+        return
+      }
       options.onToolResultMessage?.(toolResultMessage(toolCallId, JSON.stringify({ ok: true })))
       return
     }
@@ -178,8 +210,8 @@ export function createDispatcher(options: DispatcherOptions) {
       // Don't drop the call: malformed args would otherwise lose the whole
       // turn from history (the entry is already deleted + seen-marked above).
       // Fall back to empty args so the assistant tool-call message is still
-      // recorded and routeToolCall still runs (the render/append path treats a
-      // missing spec as warn-and-skip).
+      // recorded and routeToolCall still runs (the render/append path answers
+      // a missing spec with a failed tool result).
       warn(`[stream-ui-agui] malformed args for tool call ${toolCallId} (${entry.name})`)
       args = {}
       safeArgs = '{}'

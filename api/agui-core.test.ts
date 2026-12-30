@@ -224,6 +224,36 @@ describe('runMockAgent', () => {
     expect(JSON.stringify(call.args)).toContain('3:04:05 PM')
   })
 
+  it('says the page could not draw a spec, and does not send the same reply again', async () => {
+    const events = await collect({
+      messages: [
+        user('show me a chart'),
+        {
+          id: 'a1',
+          role: 'assistant',
+          toolCalls: [
+            { id: 'tc3', type: 'function', function: { name: 'render_ui', arguments: '{}' } },
+          ],
+        },
+        {
+          id: 'tr3',
+          role: 'tool',
+          toolCallId: 'tc3',
+          content: JSON.stringify({
+            ok: false,
+            error: 'the "bar-chart" spec could not be drawn: no data to plot',
+          }),
+        },
+      ],
+    })
+    expect(toolCallsOf(events)).toHaveLength(0)
+    const text = events
+      .filter((event) => event.type === 'TEXT_MESSAGE_CONTENT')
+      .map((event) => event.delta)
+      .join('')
+    expect(text).toContain('no data to plot')
+  })
+
   it('acknowledges resolved interrupts arriving via resume', async () => {
     const events = await collect({
       messages: [user('interrupt delete my reports')],

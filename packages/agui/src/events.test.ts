@@ -1,6 +1,6 @@
 import { EventType } from '@ag-ui/core'
-import type { ActionEvent } from '@baruch-eric/stream-ui'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { type ActionEvent, register, unregister } from '@baruch-eric/stream-ui'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type AguiEvent, createDispatcher, type DispatcherOptions } from './events'
 
 const e = (type: EventType, fields: Record<string, unknown> = {}): AguiEvent => ({
@@ -337,5 +337,103 @@ describe('state, lifecycle, and passthrough events', () => {
     const { feed, warn } = setup()
     feed([{ type: 'FUTURE_EVENT', payload: 1 }])
     expect(warn).toHaveBeenCalled()
+  })
+})
+
+describe('a render the page could not draw', () => {
+  beforeAll(() => {
+    register('boom', () => {
+      throw new Error('no data to plot')
+    })
+  })
+  afterAll(() => {
+    unregister('boom')
+  })
+
+  const call = (toolCallId: string, name: string, args: string): AguiEvent[] => [
+    e(EventType.TOOL_CALL_START, { toolCallId, toolCallName: name }),
+    e(EventType.TOOL_CALL_ARGS, { toolCallId, delta: args }),
+    e(EventType.TOOL_CALL_END, { toolCallId }),
+  ]
+
+  function failingSetup() {
+    const onToolResultMessage = vi.fn()
+    const onRenderFailure = vi.fn()
+    return {
+      ...setup({ onToolResultMessage, onRenderFailure }),
+      onToolResultMessage,
+      onRenderFailure,
+    }
+  }
+
+  /** The one tool result the dispatcher sent, with its content parsed. */
+  function sentResult(onToolResultMessage: ReturnType<typeof vi.fn>) {
+    expect(onToolResultMessage).toHaveBeenCalledTimes(1)
+    const [message] = onToolResultMessage.mock.calls[0]
+    return { message, content: JSON.parse(message.content) }
+  }
+
+  it('sends a failed tool result when a render_ui renderer throws', () => {
+    const { feed, warn, onToolResultMessage, onRenderFailure } = failingSetup()
+    expect(() => feed(call('t1', 'render_ui', '{"spec":{"kind":"boom"}}'))).not.toThrow()
+
+    const { message, content } = sentResult(onToolResultMessage)
+    expect(message).toMatchObject({ id: 'result-t1', role: 'tool', toolCallId: 't1' })
+    expect(content.ok).toBe(false)
+    expect(content.error).toContain('boom')
+    expect(content.error).toContain('no data to plot')
+    expect(onRenderFailure).toHaveBeenCalledWith('render_ui', 't1', content.error)
+    expect(warn).toHaveBeenCalled()
+  })
+
+  it('keeps what was on screen when a render_ui renderer throws', () => {
+    const { container, feed } = failingSetup()
+    feed(call('t1', 'render_ui', '{"spec":{"kind":"text","content":"still here"}}'))
+    feed(call('t2', 'render_ui', '{"spec":{"kind":"boom"}}'))
+    expect(container.textContent).toBe('still here')
+  })
+
+  it('sends a failed tool result when an append_ui renderer throws', () => {
+    const { container, feed, onToolResultMessage, onRenderFailure } = failingSetup()
+    feed(call('t1', 'append_ui', '{"spec":{"kind":"boom"}}'))
+
+    const { content } = sentResult(onToolResultMessage)
+    expect(content.ok).toBe(false)
+    expect(onRenderFailure).toHaveBeenCalledWith('append_ui', 't1', content.error)
+    expect(container.children).toHaveLength(0)
+  })
+
+  it('reports a throw from a nested renderer under the top-level kind', () => {
+    const { feed, onToolResultMessage } = failingSetup()
+    feed(call('t1', 'render_ui', '{"spec":{"kind":"card","children":[{"kind":"boom"}]}}'))
+    const { content } = sentResult(onToolResultMessage)
+    expect(content.error).toContain('card')
+    expect(content.error).toContain('no data to plot')
+  })
+
+  it.each([
+    ['no spec at all', '{}'],
+    ['a spec without a kind', '{"spec":{"title":"Sales"}}'],
+    ['a spec that is not an object', '{"spec":"card"}'],
+    ['arguments that are not JSON', '{"spec":{'],
+  ])('sends a failed tool result for %s', (_label, args) => {
+    const { container, feed, warn, onToolResultMessage, onRenderFailure } = failingSetup()
+    feed(call('t1', 'render_ui', args))
+
+    const { message, content } = sentResult(onToolResultMessage)
+    expect(message.toolCallId).toBe('t1')
+    expect(content.ok).toBe(false)
+    expect(content.error).toContain('kind')
+    expect(onRenderFailure).toHaveBeenCalledWith('render_ui', 't1', content.error)
+    expect(warn).toHaveBeenCalled()
+    expect(container.children).toHaveLength(0)
+  })
+
+  it('still answers ok for a spec it drew, and reports no failure', () => {
+    const { feed, onToolResultMessage, onRenderFailure } = failingSetup()
+    feed(call('t1', 'render_ui', '{"spec":{"kind":"text","content":"fine"}}'))
+    const { content } = sentResult(onToolResultMessage)
+    expect(content).toEqual({ ok: true })
+    expect(onRenderFailure).not.toHaveBeenCalled()
   })
 })

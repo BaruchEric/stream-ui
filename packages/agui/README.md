@@ -60,6 +60,27 @@ agent.state.subscribe((state) => sidebar.update(state))
 spec, get a `Promise<ActionEvent>` that resolves on the first user action and
 rejects with `RunCancelledError` on abort.
 
+## When a spec cannot be drawn
+
+A `render_ui` or `append_ui` call with no usable spec, or one whose renderer
+throws, leaves the page as it was. The agent gets the tool result
+`{"ok":false,"error":"the \"bar-chart\" spec could not be drawn: ..."}` and
+another run, so it can send a corrected spec. `maxToolRounds` (default 8) caps
+those runs.
+
+A HITL tool whose spec fails, or whose `argsToSpec` throws, is answered the
+same way, since there is nothing on screen for the user to click. When an
+interrupt asked for the spec, the answer is a resume entry with status
+`cancelled` and the same `{ ok: false, error }` payload.
+
+If the page is still waiting on the user for another prompt, the failure goes
+out with the run their answer starts. `onRenderFailure(name, toolCallId, error)`
+tells the app, for example to show that a reply is being redone. The
+`RenderFailure` type describes the result.
+
+An unknown kind is not a failure. The renderer draws its "unknown component"
+note and the call answers `{"ok":true}`.
+
 ## Transport
 
 The reference HTTP/SSE connector is built in (`url` option). The consumer is

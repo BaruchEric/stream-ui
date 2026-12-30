@@ -1,5 +1,6 @@
 import { EventType, type RunAgentInput } from '@ag-ui/core'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { register, unregister } from '@baruch-eric/stream-ui'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAguiAgent } from './agent'
 import type { AguiEvent } from './events'
 
@@ -189,5 +190,195 @@ describe('human in the loop', () => {
     container.querySelector('button')?.click()
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(inputs).toHaveLength(1)
+  })
+})
+
+describe('a render the page could not draw', () => {
+  beforeAll(() => {
+    register('boom', () => {
+      throw new Error('no data to plot')
+    })
+  })
+  afterAll(() => {
+    unregister('boom')
+  })
+
+  const badRender = runWrap(toolCall('t1', 'render_ui', { spec: { kind: 'boom' } }))
+  const goodRender = runWrap(
+    toolCall('t2', 'render_ui', { spec: { kind: 'text', content: 'fixed' } }),
+  )
+
+  /** The tool results a run input carries, keyed by tool call, content parsed. */
+  function toolResults(input: RunAgentInput): Record<string, unknown> {
+    const results: Record<string, unknown> = {}
+    for (const message of input.messages) {
+      if (message.role === 'tool') results[message.toolCallId] = JSON.parse(message.content)
+    }
+    return results
+  }
+
+  it('runs again with the failed result so the agent can retry', async () => {
+    const { source, inputs } = recordedSource([badRender, goodRender])
+    const container = makeContainer()
+    const warn = vi.fn()
+    const agent = createAguiAgent({ container, source, warn })
+    await agent.sendMessage('chart my week')
+
+    expect(inputs).toHaveLength(2)
+    expect(toolResults(inputs[1]).t1).toMatchObject({ ok: false })
+    expect(JSON.stringify(toolResults(inputs[1]).t1)).toContain('no data to plot')
+    expect(container.textContent).toBe('fixed')
+    expect(warn).toHaveBeenCalled()
+  })
+
+  it('stops retrying at maxToolRounds', async () => {
+    const { source, inputs } = recordedSource([badRender])
+    const agent = createAguiAgent({
+      container: makeContainer(),
+      source,
+      maxToolRounds: 2,
+      warn: vi.fn(),
+    })
+    await agent.sendMessage('chart my week')
+    expect(inputs).toHaveLength(3) // the first run and two retries
+    expect(agent.isRunning).toBe(false)
+  })
+
+  it('tells the app through onRenderFailure', async () => {
+    const { source } = recordedSource([badRender, goodRender])
+    const onRenderFailure = vi.fn()
+    const agent = createAguiAgent({
+      container: makeContainer(),
+      source,
+      onRenderFailure,
+      warn: vi.fn(),
+    })
+    await agent.sendMessage('chart my week')
+    expect(onRenderFailure).toHaveBeenCalledTimes(1)
+    expect(onRenderFailure).toHaveBeenCalledWith(
+      'render_ui',
+      't1',
+      expect.stringContaining('no data to plot'),
+    )
+  })
+
+  it('reports a human-in-the-loop spec it could not draw', async () => {
+    const { source, inputs } = recordedSource([
+      runWrap(toolCall('t1', 'confirm_order', { item: 'SSD' })),
+      runWrap([]),
+    ])
+    const onRenderFailure = vi.fn()
+    const agent = createAguiAgent({
+      container: makeContainer(),
+      source,
+      onRenderFailure,
+      warn: vi.fn(),
+    })
+    agent.registerHitlTool('confirm_order', noSchema, () => ({ kind: 'boom' }))
+    await agent.sendMessage('order an SSD')
+
+    expect(inputs).toHaveLength(2)
+    expect(toolResults(inputs[1]).t1).toMatchObject({ ok: false })
+    expect(JSON.stringify(toolResults(inputs[1]).t1)).toContain('no data to plot')
+    expect(onRenderFailure).toHaveBeenCalledWith(
+      'confirm_order',
+      't1',
+      expect.stringContaining('no data to plot'),
+    )
+  })
+
+  it('reports a human-in-the-loop tool whose argsToSpec throws', async () => {
+    const { source, inputs } = recordedSource([
+      runWrap(toolCall('t1', 'confirm_order', {})),
+      runWrap([]),
+    ])
+    const agent = createAguiAgent({ container: makeContainer(), source, warn: vi.fn() })
+    agent.registerHitlTool('confirm_order', noSchema, () => {
+      throw new Error('item is required')
+    })
+    await agent.sendMessage('order something')
+
+    expect(inputs).toHaveLength(2)
+    expect(toolResults(inputs[1]).t1).toMatchObject({ ok: false })
+    expect(JSON.stringify(toolResults(inputs[1]).t1)).toContain('item is required')
+  })
+
+  it('answers the interrupt, not the tool call, when an interrupt asked for the spec', async () => {
+    const { source, inputs } = recordedSource([
+      runWrap(toolCall('t1', 'confirm_order', { item: 'SSD' }), {
+        outcome: {
+          type: 'interrupt',
+          interrupts: [{ id: 'i1', reason: 'tool-approval', toolCallId: 't1' }],
+        },
+      }),
+      runWrap([]),
+    ])
+    const onInterrupt = vi.fn()
+    const agent = createAguiAgent({
+      container: makeContainer(),
+      source,
+      onInterrupt,
+      warn: vi.fn(),
+    })
+    agent.registerHitlTool('confirm_order', noSchema, () => ({ kind: 'boom' }))
+    await agent.sendMessage('order an SSD')
+
+    expect(inputs).toHaveLength(2)
+    expect(inputs[1].resume).toEqual([
+      {
+        interruptId: 'i1',
+        status: 'cancelled',
+        payload: { ok: false, error: expect.stringContaining('no data to plot') },
+      },
+    ])
+    expect(inputs[1].messages.some((m) => m.role === 'tool')).toBe(false)
+    expect(onInterrupt).not.toHaveBeenCalled()
+  })
+
+  it('holds the retry while the page still waits on the user', async () => {
+    const { source, inputs } = recordedSource([
+      runWrap([
+        ...toolCall('t1', 'render_ui', { spec: { kind: 'boom' } }),
+        ...toolCall('t2', 'confirm_order', { item: 'SSD' }),
+      ]),
+      runWrap([]),
+    ])
+    const container = makeContainer()
+    const agent = createAguiAgent({ container, source, warn: vi.fn() })
+    agent.registerHitlTool('confirm_order', noSchema, () => ({
+      kind: 'button',
+      label: 'Confirm',
+      action: 'confirm',
+    }))
+    await agent.sendMessage('order an SSD')
+    expect(inputs).toHaveLength(1) // a run now would leave t2 unanswered
+
+    container.querySelector('button')?.click()
+    await vi.waitFor(() => expect(inputs).toHaveLength(2))
+    expect(toolResults(inputs[1])).toMatchObject({
+      t1: { ok: false },
+      t2: { action: 'confirm' },
+    })
+  })
+
+  it('sends nothing back for a wait the run cancelled', async () => {
+    const { source, inputs } = recordedSource([
+      runWrap(toolCall('t1', 'confirm_order', { item: 'SSD' })),
+      runWrap([]),
+    ])
+    const onRenderFailure = vi.fn()
+    const agent = createAguiAgent({ container: makeContainer(), source, onRenderFailure })
+    agent.registerHitlTool('confirm_order', noSchema, () => ({
+      kind: 'button',
+      label: 'Confirm',
+      action: 'confirm',
+    }))
+    await agent.sendMessage('order an SSD')
+    agent.abort()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(inputs).toHaveLength(1)
+    expect(agent.messages.some((m) => m.role === 'tool')).toBe(false)
+    expect(onRenderFailure).not.toHaveBeenCalled()
   })
 })

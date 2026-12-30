@@ -25,6 +25,7 @@ export {
   type AssistantToolCallMessage,
   createDispatcher,
   type DispatcherOptions,
+  type RenderFailure,
   type ToolResultMessage,
 } from './events'
 export { type RenderAndWaitOptions, RunCancelledError, renderAndWait } from './hitl'

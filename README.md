@@ -290,7 +290,7 @@ const agent = createAguiAgent({
 await agent.sendMessage('Build me a signup form')
 ```
 
-The agent composes UI through `render_ui` / `append_ui` tool calls whose schema is **derived from the kind registry** — `register('gauge', renderer, gaugeSchema)` instantly widens what the agent may draw. Four headless primitives complete the loop:
+The agent composes UI through `render_ui` / `append_ui` tool calls whose schema is **derived from the kind registry** — `register('gauge', renderer, gaugeSchema)` instantly widens what the agent may draw. A call the page cannot draw (no usable spec, or a renderer that throws) leaves the page as it was and answers `{"ok":false,"error":"..."}`, and the agent gets another run to send a corrected spec, up to `maxToolRounds`. Four headless primitives complete the loop:
 
 ```ts
 // Context readables — live app state, snapshotted into every run

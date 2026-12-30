@@ -8,8 +8,14 @@ import {
 } from '@ag-ui/core'
 import type { ActionHandler, AnySpec, SpecSchema } from '@baruch-eric/stream-ui'
 import type { Operation } from 'fast-json-patch'
-import { type AguiEvent, createDispatcher, toolResultMessage } from './events'
-import { renderAndWait } from './hitl'
+import {
+  type AguiEvent,
+  createDispatcher,
+  describeRenderError,
+  type RenderFailure,
+  toolResultMessage,
+} from './events'
+import { RunCancelledError, renderAndWait } from './hitl'
 import { httpSource, type RunSource } from './http'
 import { createReadables, serializeValue } from './readables'
 import { renderTools } from './schema'
@@ -43,7 +49,10 @@ export type AguiAgentOptions = {
   headers?: Record<string, string>
   threadId?: string
   initialState?: unknown
-  /** Cap on automatic follow-up runs after frontend tool results. */
+  /**
+   * Cap on automatic follow-up runs, which follow a frontend tool result or
+   * a render the page could not draw.
+   */
   maxToolRounds?: number
   onAction?: ActionHandler
   onThinking?: (delta: string) => void
@@ -54,6 +63,13 @@ export type AguiAgentOptions = {
   /** An interrupt with no registered HITL wait — resolve via resolveInterrupt(). */
   onInterrupt?: (interrupt: Interrupt) => void
   onUnhandledToolCall?: (name: string, args: unknown, toolCallId: string) => void
+  /**
+   * A tool call asked for UI the page could not draw: render_ui or append_ui
+   * with no usable spec or a renderer that threw, or a HITL tool whose spec
+   * failed. The agent is told and gets another run; this is for the app, for
+   * example to show that a reply is being redone.
+   */
+  onRenderFailure?: (name: string, toolCallId: string, error: string) => void
   onCustom?: (name: string, value: unknown) => void
   onRaw?: (event: unknown) => void
   warn?: (message: string) => void
@@ -106,6 +122,13 @@ export function createAguiAgent(options: AguiAgentOptions) {
   const interruptByToolCall = new Map<string, string>()
   let resumeQueue: ResumeEntry[] = []
 
+  // Renders the page could not draw during the current run. A failed
+  // render_ui or append_ui has its tool result in the transcript already. A
+  // failed HITL spec waits here until the run ends, because only then is it
+  // known whether an interrupt asked for it.
+  let renderFailed = false
+  const hitlFailures = new Map<string, string>()
+
   function cancelPendingWaits(): void {
     for (const controller of hitlWaits.values()) controller.abort()
     hitlWaits.clear()
@@ -124,18 +147,23 @@ export function createAguiAgent(options: AguiAgentOptions) {
     })
   }
 
-  function startHitlWait(tool: HitlTool, args: unknown, toolCallId: string): void {
+  function startHitlWait(name: string, tool: HitlTool, args: unknown, toolCallId: string): void {
+    const fail = (error: string) => {
+      warn(`[stream-ui-agui] ${name} call ${toolCallId} failed: ${error}`)
+      hitlFailures.set(toolCallId, error)
+      options.onRenderFailure?.(name, toolCallId, error)
+    }
     let spec: AnySpec
     try {
       spec = tool.argsToSpec(args)
     } catch (error) {
-      warn(`[stream-ui-agui] HITL argsToSpec threw for ${toolCallId} — ${String(error)}`)
+      fail(`argsToSpec threw: ${error instanceof Error ? error.message : String(error)}`)
       return
     }
     const controller = new AbortController()
     hitlWaits.set(toolCallId, controller)
-    renderAndWait(spec, options.container, { signal: controller.signal, mode: tool.mode })
-      .then((action) => {
+    renderAndWait(spec, options.container, { signal: controller.signal, mode: tool.mode }).then(
+      (action) => {
         hitlWaits.delete(toolCallId)
         const interruptId = interruptByToolCall.get(toolCallId)
         if (interruptId !== undefined) {
@@ -146,10 +174,41 @@ export function createAguiAgent(options: AguiAgentOptions) {
           messages.push(toolResultMessage(toolCallId, JSON.stringify(action)))
         }
         maybeAutoRun()
-      })
-      .catch(() => {
-        hitlWaits.delete(toolCallId) // cancelled — nothing to send back
-      })
+      },
+      (error: unknown) => {
+        hitlWaits.delete(toolCallId)
+        if (error instanceof RunCancelledError) return // cancelled: nothing to send back
+        // A renderer threw, so there is nothing on screen to click. The
+        // rejection lands before the run reads its next event.
+        fail(describeRenderError(spec, error))
+      },
+    )
+  }
+
+  /**
+   * Hand this run's failed renders to the agent and ask for another run, so
+   * it can send a spec the page can draw. A failed HITL spec answers its
+   * interrupt when one asked for it, and its tool call otherwise. While the
+   * page still waits on the user, a run now would leave that question
+   * unanswered, so the failures go out with the run the user's answer starts.
+   */
+  function reportRenderFailures(aborted: boolean): void {
+    for (const [toolCallId, error] of hitlFailures) {
+      const failure: RenderFailure = { ok: false, error }
+      const interruptId = interruptByToolCall.get(toolCallId)
+      if (interruptId !== undefined) {
+        interruptByToolCall.delete(toolCallId)
+        pendingInterrupts.delete(interruptId)
+        resumeQueue.push({ interruptId, status: 'cancelled', payload: failure })
+      } else {
+        messages.push(toolResultMessage(toolCallId, JSON.stringify(failure)))
+      }
+      renderFailed = true
+    }
+    hitlFailures.clear()
+    if (!renderFailed || aborted) return
+    if (hitlWaits.size > 0 || pendingInterrupts.size > 0) return
+    followUpQueued = true
   }
 
   function queueToolWork(tool: FrontendTool, args: unknown, toolCallId: string): void {
@@ -169,8 +228,9 @@ export function createAguiAgent(options: AguiAgentOptions) {
   function handleInterrupts(interrupts: Interrupt[]): void {
     for (const interrupt of interrupts) {
       pendingInterrupts.set(interrupt.id, interrupt)
-      if (interrupt.toolCallId && hitlWaits.has(interrupt.toolCallId)) {
-        interruptByToolCall.set(interrupt.toolCallId, interrupt.id)
+      const asked = interrupt.toolCallId
+      if (asked && (hitlWaits.has(asked) || hitlFailures.has(asked))) {
+        interruptByToolCall.set(asked, interrupt.id)
       } else {
         options.onInterrupt?.(interrupt)
       }
@@ -182,13 +242,17 @@ export function createAguiAgent(options: AguiAgentOptions) {
     onAction: options.onAction,
     onThinking: options.onThinking,
     onUnhandledToolCall: options.onUnhandledToolCall,
+    onRenderFailure: (name, toolCallId, error) => {
+      renderFailed = true
+      options.onRenderFailure?.(name, toolCallId, error)
+    },
     onCustom: options.onCustom,
     onRaw: options.onRaw,
     warn,
     routeToolCall: (name, args, toolCallId) => {
       const hitl = hitlTools.get(name)
       if (hitl) {
-        startHitlWait(hitl, args, toolCallId)
+        startHitlWait(name, hitl, args, toolCallId)
         return true
       }
       const tool = frontendTools.get(name)
@@ -252,6 +316,8 @@ export function createAguiAgent(options: AguiAgentOptions) {
     currentResult = undefined
     currentError = null
     pendingToolWork = []
+    renderFailed = false
+    hitlFailures.clear()
     const input: RunAgentInput = {
       threadId,
       runId: crypto.randomUUID(),
@@ -271,6 +337,7 @@ export function createAguiAgent(options: AguiAgentOptions) {
         if (currentError) break // RUN_ERROR is terminal
       }
       if (currentError) throw currentError
+      reportRenderFailures(controller.signal.aborted)
       await Promise.all(pendingToolWork)
       return { result: currentResult }
     } finally {

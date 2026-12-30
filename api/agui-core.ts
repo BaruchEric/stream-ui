@@ -54,6 +54,19 @@ function toolNameFor(messages: MockMessage[], toolCallId: string): string | null
   return null
 }
 
+/** The error in a tool result that says the page could not draw a spec. */
+function renderFailureOf(content: string): string | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(content)
+  } catch {
+    return null
+  }
+  if (typeof parsed !== 'object' || parsed === null) return null
+  if (!('ok' in parsed) || parsed.ok !== false) return null
+  return 'error' in parsed && typeof parsed.error === 'string' ? parsed.error : 'no reason given'
+}
+
 function lastUserText(messages: MockMessage[]): string {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i]
@@ -337,9 +350,17 @@ export async function runMockAgent(input: MockInput, send: Send, delayMs = 30): 
         body: content,
       })
     } else {
-      // Render-tool acks ({ok:true}) and anything else: continue the
-      // conversation from the last user prompt instead.
-      await routeKeywords(send, sleep, lastUserText(messages), state, input)
+      const failure = renderFailureOf(content)
+      if (failure !== null) {
+        // The page could not draw the last spec. An LLM agent would read the
+        // error and send a corrected spec. The mock has one reply per prompt,
+        // and sending it again would fail the same way, so it says so.
+        await streamText(send, sleep, `The page could not draw that reply: ${failure}`)
+      } else {
+        // Render-tool acks ({ok:true}) and anything else: continue the
+        // conversation from the last user prompt instead.
+        await routeKeywords(send, sleep, lastUserText(messages), state, input)
+      }
     }
   } else {
     interruptToolCallId = await routeKeywords(send, sleep, lastUserText(messages), state, input)
